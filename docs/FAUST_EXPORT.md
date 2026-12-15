@@ -156,15 +156,15 @@ The ports are the parts whose distortion the program keeps:
 | Part | Ports | Model |
 |---|---|---|
 | Diode, LED | 1 | The junction current `IS (exp(v / N Vt) - 1)`, with breakdown at `BV`, at the device temperature, behind `RS`. Diodes without `RS` between the same two nodes, either way round, share one port (`D1+D2`). |
-| BJT | 2 (base-emitter, base-collector) | Gummel-Poon at the device temperature: IS, BF, BR, NF, NR, ISE, NE, ISC, NC, VAF, VAR, IKF, IKR, behind RB, RC and RE. |
+| BJT | 2 (base-emitter, base-collector) | Gummel-Poon at the device temperature: IS, BF, BR, NF, NR, ISE, NE, ISC, NC, VAF, VAR, IKF, IKR, behind RB, RC and RE. With RBM (and IRB) the base resistance follows the bias as in the engine: a third port quantity, no more port voltages (below). |
 | JFET | 2 (gate-source, gate-drain) | The gate diodes and the drain current of ngspice (Shichman-Hodges with the Sydney University `B` parameter, `LAMBDA`), behind RS and RD. |
 | Analog multiplier (`mult`) | 2 inputs, 1 output | A voltage source `(X1 - X2)(Y1 - Y2) / scale + Z` behind the engine's 1 Ω. |
 | Op-amp, with `--opamps rails` | 1, or 2 with a second pole | The engine's op-amp: the gain stage into its pole node, the anti-windup clamp at the rails, the output clamped softly at the rails behind `rout` (below). |
 
 The junction capacitances (depletion and transit time) are fixed at their operating-point value. A note lists what
 the ports leave out where a model card uses it: the diode's recombination (`ISR`), high injection (`IKF`, `IKR`),
-tunnelling and soft reverse recovery; the BJT's `NKF`, bias-dependent base resistance, quasi-saturation and substrate
-diode; the multiplier's output swing and bandwidth.
+tunnelling and soft reverse recovery; the BJT's `NKF`, quasi-saturation and substrate diode; the multiplier's output
+swing and bandwidth.
 
 The BJT and JFET junctions take, below -3 N Vt, the reverse cubic `-IS (1 + (3 N Vt / (e v))^3)` that the engine
 and ngspice (`bjtload.c`, `jfetload.c`) put in place of the exponential there. With a germanium transistor (IS of
@@ -172,6 +172,16 @@ tens of µA) the two differ by a sizeable part of the base current: the input st
 follower whose base-collector junction sits at -5 Vt, was 3.9e-2 off the transient with the exponential and is
 2.8e-3 with the cubic (`a_germanium_bjt_in_reverse_bias_follows_the_transient`). The diode port keeps the exponential,
 whose closed form the `omega` solver and the `wdf` root solve.
+
+A BJT whose model card gives RBM away from RB has the engine's bias-dependent base resistance (`bjtload.c`): with
+IRB, `rbb = RBM + 3 (RB - RBM) (tan z - z) / (z tan^2 z)`, z from the base current over IRB; without it,
+`rbb = RBM + (RB - RBM) / qb`. RB stays a fixed series resistance, and the rest, `(rbb - RB) ib`, is a third
+quantity of the port: a voltage that both junctions lose and that enters no node of the network, so the Newton
+iteration keeps its two port voltages per transistor and `fq` and `fj` gain one row. A model without RBM keeps the
+two quantities and the same program as before. The Maestro FZ-1 fuzz with its capacitances at zero, whose germanium
+2N270s (RB 308 Ω, RBM 26.8 Ω, IRB 0.686 mA) are driven hard, was 2.40e-2 off the transient with RB fixed and is
+6.05e-3, as close as the same circuit without RBM and IRB (6.25e-3;
+`a_bias_dependent_base_resistance_follows_the_transient`).
 
 Each port's current is one expression of its junction voltages. The same expression is evaluated by the reference
 model in Rust (`DkModel::run`), printed as the Faust functions `fq` (the currents) and `fj` (their Jacobian, its
@@ -496,8 +506,10 @@ circuit's setting, and noise sources are dropped.
   is refused before any rate-sized allocation, and the error names the limit.
 - `dk`: oversampling adds 24 samples of latency.
 - `dk`: OTAs and MOSFETs are linearized, and so are op-amps unless `--opamps rails` (which leaves out their slew
-  rate); the junction capacitances
-  are fixed; the Newton iteration has a fixed number of steps and solves its Jacobian without pivoting; the
+  rate); a BJT leaves out `NKF`, quasi-saturation (`RCO`) and the substrate diode (`ISS`), and its base resistance
+  with RBM is one more expression per transistor in each Newton step; the junction capacitances
+  are fixed (the Maestro FZ-1 fuzz, whose 2N270s have TR = 1.56 µs, is 3.2e-2 off the transient with them, 6.05e-3
+  without); the Newton iteration has a fixed number of steps and solves its Jacobian without pivoting; the
   `table` and `omega` solvers take one port voltage only; a node that
   only ports touch (two diodes in series with nothing else at their junction) is held to ground by 1e-12 S, and the
   export notes it.

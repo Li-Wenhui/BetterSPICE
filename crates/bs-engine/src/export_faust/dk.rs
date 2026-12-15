@@ -7,7 +7,8 @@
 //! here. The ports are the parts whose distortion the program keeps:
 //!
 //! - a diode or LED: one port, its junction current behind RS;
-//! - a BJT: two ports (base-emitter and base-collector), the Gummel-Poon currents behind RB, RC and RE;
+//! - a BJT: two ports (base-emitter and base-collector), the Gummel-Poon currents behind RB, RC and RE (RB
+//!   bias-dependent with RBM and IRB: a third quantity, the voltage the base resistance adds to RB's);
 //! - a JFET: two ports (gate-source and gate-drain), the gate diodes and the drain current behind RS and RD;
 //! - an analog multiplier (`mult`): a voltage source driven by the product of its two input voltages.
 //!
@@ -120,6 +121,7 @@ pub enum Ex {
     /// natural logarithm
     Ln(E),
     Sqrt(E),
+    Tan(E),
     Max(E, E),
     /// the second where the first is >= 0, else the third
     Sel(E, E, E),
@@ -179,6 +181,9 @@ fn sqrt(a: E) -> E {
 }
 fn ln(a: E) -> E {
     Rc::new(Ex::Ln(a))
+}
+fn tan(a: E) -> E {
+    Rc::new(Ex::Tan(a))
 }
 /// ln(1 + e^x), as `num::softplus` computes it (x itself above 30, e^x below -30).
 fn softplus(x: E) -> E {
@@ -247,6 +252,7 @@ pub fn eval(e: &Ex, v: &[f64]) -> f64 {
         Ex::Exp(a) => eval(a, v).cr_exp(),
         Ex::Ln(a) => eval(a, v).cr_ln(),
         Ex::Sqrt(a) => eval(a, v).sqrt(),
+        Ex::Tan(a) => eval(a, v).cr_tan(),
         Ex::Max(a, b) => eval(a, v).max(eval(b, v)),
         Ex::Sel(c, a, b) => {
             if eval(c, v) >= 0.0 {
@@ -264,7 +270,7 @@ pub fn depends(e: &Ex) -> bool {
     match e {
         Ex::C(_) => false,
         Ex::V(_) => true,
-        Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) => depends(a),
+        Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) | Ex::Tan(a) => depends(a),
         Ex::Add(a, b) | Ex::Mul(a, b) | Ex::Div(a, b) | Ex::Max(a, b) => depends(a) || depends(b),
         Ex::Sel(c, a, b) => depends(c) || depends(a) || depends(b),
     }
@@ -287,6 +293,7 @@ pub fn der(e: &E, j: usize) -> E {
         Ex::Exp(a) => mul(e.clone(), der(a, j)),
         Ex::Ln(a) => div(der(a, j), a.clone()),
         Ex::Sqrt(a) => div(der(a, j), mul(k(2.0), e.clone())),
+        Ex::Tan(a) => mul(add(k(1.0), mul(e.clone(), e.clone())), der(a, j)),
         Ex::Max(a, b) => sel(sub(a.clone(), b.clone()), der(a, j), der(b, j)),
         Ex::Sel(c, a, b) => sel(c.clone(), der(a, j), der(b, j)),
     }
@@ -308,7 +315,7 @@ pub(super) fn faust_scope(exprs: &[E], names: &[String]) -> (Vec<String>, Vec<St
                 count(a, seen);
                 count(b, seen);
             }
-            Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) => count(a, seen),
+            Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) | Ex::Tan(a) => count(a, seen),
             Ex::Sel(c, a, b) => {
                 count(c, seen);
                 count(a, seen);
@@ -352,6 +359,7 @@ pub(super) fn faust_scope(exprs: &[E], names: &[String]) -> (Vec<String>, Vec<St
                 Ex::Exp(a) => format!("exp({})", self.text(a)),
                 Ex::Ln(a) => format!("log({})", self.text(a)),
                 Ex::Sqrt(a) => format!("sqrt({})", self.text(a)),
+                Ex::Tan(a) => format!("tan({})", self.text(a)),
                 Ex::Max(a, b) => format!("max({}, {})", self.text(a), self.text(b)),
                 Ex::Sel(c, a, b) => {
                     let (c, a, b) = (self.text(c), self.text(a), self.text(b));
@@ -529,15 +537,26 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 let arg = max(add(k(1.0), mul(k(4.0), q2)), k(0.0));
                 mul(div(q1, k(2.0)), add(k(1.0), sqrt(arg)))
             };
-            let ic = sub(sub(div(sub(ibe.clone(), ibc.clone()), qb), div(ibc.clone(), k(m.br))), bcn.clone());
+            let ic = sub(sub(div(sub(ibe.clone(), ibc.clone()), qb.clone()), div(ibc.clone(), k(m.br))), bcn.clone());
             let ib = add(add(add(div(ibe, k(m.bf)), ben), div(ibc, k(m.br))), bcn);
+            let mut q = vec![add(ib.clone(), ic.clone()), neg(ic)];
+            let mut qto = vec![along(m.b, m.e, s), along(m.b, m.c, s)];
+            let mut rs = vec![vec![m.rb + m.re, m.rb], vec![m.rb, m.rb + m.rc]];
+            if m.rb_var {
+                // the base resistance is rbb(v) = rb + (rbb - rb): RB stays in rs, and (rbb - rb) ib is a third
+                // quantity, a voltage both junctions lose, that enters no node of the network
+                q.push(mul(sub(rbb(&m, &ib, &qb), k(m.rb)), ib));
+                qto.push(Vec::new());
+                rs[0].push(1.0);
+                rs[1].push(1.0);
+            }
             PDev {
                 id: p.id.clone(),
                 kind: "bjt",
                 vpairs: vec![(m.b, m.e, s), (m.b, m.c, s)],
-                q: vec![add(ib, ic.clone()), neg(ic)],
-                qto: vec![along(m.b, m.e, s), along(m.b, m.c, s)],
-                rs: vec![vec![m.rb + m.re, m.rb], vec![m.rb, m.rb + m.rc]],
+                q,
+                qto,
+                rs,
                 lims: vec![Lim::pn(m.vtf, m.is_be), Lim::pn(m.vtr, m.is_bc)],
                 ignored: m.ignored.iter().map(|s| s.to_string()).collect(),
                 srcs: vec![(Src::Bjt(Box::new(t)), 1.0)],
@@ -732,11 +751,27 @@ fn scale_var(e: &E, sc: f64, memo: &mut HashMap<*const Ex, E>) -> E {
         Ex::Exp(a) => exp(s(a)),
         Ex::Ln(a) => ln(s(a)),
         Ex::Sqrt(a) => sqrt(s(a)),
+        Ex::Tan(a) => tan(s(a)),
         Ex::Max(a, b) => max(s(a), s(b)),
         Ex::Sel(c, a, b) => sel(s(c), s(a), s(b)),
     };
     memo.insert(key, r.clone());
     r
+}
+
+/// The base resistance of bjtload.c in the base current `ib` and the base charge `qb`: with IRB,
+/// `rbm + 3 (rb - rbm) (tan z - z) / (z tan^2 z)` with z from ib / IRB (held at 1e-9 or above), else
+/// `rbm + (rb - rbm) / qb`, as the engine's `BjtModel::eval` computes gx.
+fn rbb(m: &crate::devices::semi::BjtDk, ib: &E, qb: &E) -> E {
+    let rbpi = m.rb - m.rbm;
+    if m.irb == 0.0 {
+        return add(k(m.rbm), div(k(rbpi), qb.clone()));
+    }
+    let a1 = max(div(ib.clone(), k(m.irb)), k(1e-9));
+    let sq = sqrt(add(k(1.0), mul(k(14.59025), a1.clone())));
+    let z = div(div(sub(sq, k(1.0)), k(2.4317)), sqrt(a1));
+    let tz = tan(z.clone());
+    add(k(m.rbm), div(mul(k(3.0 * rbpi), sub(tz.clone(), z.clone())), mul(z, mul(tz.clone(), tz))))
 }
 
 /// The drain current of jfetload.c (Sydney University form) in vgs = v0, vgd = v1.
@@ -1751,6 +1786,7 @@ fn shift(e: &E, off: usize, memo: &mut HashMap<*const Ex, E>) -> E {
         Ex::Exp(a) => Rc::new(Ex::Exp(s(a))),
         Ex::Ln(a) => Rc::new(Ex::Ln(s(a))),
         Ex::Sqrt(a) => Rc::new(Ex::Sqrt(s(a))),
+        Ex::Tan(a) => Rc::new(Ex::Tan(s(a))),
         Ex::Max(a, b) => Rc::new(Ex::Max(s(a), s(b))),
         Ex::Sel(c, a, b) => Rc::new(Ex::Sel(s(c), s(a), s(b))),
     };

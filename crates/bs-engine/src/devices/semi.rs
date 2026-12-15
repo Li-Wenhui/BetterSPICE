@@ -408,7 +408,7 @@ pub struct DiodeDk {
 }
 
 /// A Gummel-Poon BJT as the Faust export sees it: the junction currents at the device temperature (IS, BF, BR, NF,
-/// NR, ISE, NE, ISC, NC, VAF, VAR, IKF, IKR) behind RB, RC and RE, all in the npn sense (`pnp` flips every voltage
+/// NR, ISE, NE, ISC, NC, VAF, VAR, IKF, IKR) behind RB (with RBM and IRB), RC and RE, all in the npn sense (`pnp` flips every voltage
 /// and current), already multiplied by the instance multiplier.
 #[derive(Clone, Debug)]
 pub struct BjtDk {
@@ -431,9 +431,15 @@ pub struct BjtDk {
     pub inv_var: f64,
     pub inv_ikf: f64,
     pub inv_ikr: f64,
+    /// the base resistance at zero bias (RB)
     pub rb: f64,
     pub rc: f64,
     pub re: f64,
+    /// the base resistance depends on the bias: it falls from `rb` towards `rbm` with the base current (`irb`
+    /// nonzero) or with qb (`irb` zero), as bjtload.c computes rbb
+    pub rb_var: bool,
+    pub rbm: f64,
+    pub irb: f64,
     pub ignored: Vec<&'static str>,
 }
 

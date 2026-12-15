@@ -1480,9 +1480,6 @@ impl Bjt {
         if md.nkf.is_some() {
             ignored.push("NKF");
         }
-        if md.bias_dependent_rb() || md.irb != 0.0 {
-            ignored.push("RBM/IRB");
-        }
         if md.rco.is_some() {
             ignored.push("RCO");
         }
@@ -1512,6 +1509,11 @@ impl Bjt {
             rb: t.trb / m,
             rc: inv(t.gcol),
             re: inv(t.gemit),
+            // RB with RBM away from it, at the device temperature; with RB = 0 the engine has no base' node
+            rb_var: md.bias_dependent_rb() && t.trb != t.trbm,
+            rbm: t.trbm / m,
+            // ib / IRB of one device is the whole base current over m IRB
+            irb: t.tirb * m,
             ignored,
         }
     }
