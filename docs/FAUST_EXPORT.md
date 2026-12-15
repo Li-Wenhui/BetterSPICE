@@ -168,13 +168,25 @@ tunnelling and soft reverse recovery; the BJT's `NKF`, quasi-saturation, substra
 The junction charges follow the bias as in the engine: the depletion charge of each junction (`CJO`, `CJP` with its
 sidewall for a diode, `CJE`, `CJC` for a BJT, `CGS`, `CGD` for a JFET), with its quadratic continuation above
 `FC` times the built-in potential, and the diffusion charge (a diode's `TT` times its current; a BJT's `TF` times its
-forward current, with `XTF`, `VTF`, `ITF` and divided by qb, and `TR` times its reverse current). Each charge is one
+forward current and `TR` times its reverse current). Each charge is one
 more quantity of the port, in coulombs, at the junction behind the series resistances; the part (1 - `XCJC`) of
 `CJC` runs from the outer base, at `vbx = vb'c' + rbb i` (outer base to inner collector), as in the engine. The
 trapezoidal rule takes its current, `2/T Q~ - 4/T y'`, with one state `y` per charge (below), where the linear network
 had the capacitor at its operating-point value: the program has as many states as before, and `fq` and `fj` one row
 per charge. With the `table` and `omega` solvers, which take one port quantity, the capacitances stay at their
 operating-point value, and the export notes which parts' capacitances are fixed.
+
+For a BJT, the engine and `dk` apply the transit-time correction (`XTF`, `VTF`, `ITF`) and divide the forward
+diffusion charge by the normalized base charge `qb` only for `vbe > 0`. At zero bias the corrected and uncorrected
+diffusion charges both vanish, but their slopes can differ. The diffusion contribution to `Cbe` at zero is
+the slope of the uncorrected `TF * ibe`, as on the reverse side.
+
+The normalized base charge combines the Early effect factor `q1 = 1 / (1 - vbc / VAF - vbe / VAR)`
+with a high-injection term. Let `x = 1 + 4 * q2`, where `q2 = ibe / IKF + ibc / IKR` (an omitted knee current
+contributes no term). A reverse-biased collector junction with a small `IKR` can drive `x` to zero or below.
+In both the Rust model and the generated Faust program, the root `r` in `qb = q1 * (1 + r) / 2` is `sqrt(x)`
+for positive `x` and 1 otherwise. In either case the Newton step uses `dx / (2 * r)` for the change in `r`,
+with `dx` taken before limiting. This preserves the engine's slope and avoids division by zero in the Jacobian.
 
 The base resistance carries the inner charges' currents as well as the base current, as the engine's `gx` does. A
 fixed RB takes them in the port's series resistances. Where the port needs that current itself, for a
@@ -218,9 +230,8 @@ two quantities and the same program as before. The Maestro FZ-1 fuzz with its ca
 6.05e-3, as close as the same circuit without RBM and IRB (6.25e-3;
 `a_bias_dependent_base_resistance_follows_the_transient`).
 
-Each port's current is one expression of its junction voltages. The same expression is evaluated by the reference
-model in Rust (`DkModel::run`), printed as the Faust functions `fq` (the currents) and `fj` (their Jacobian, its
-derivative), so the program and the Rust model compute the same numbers.
+The Rust model (`DkModel::run`) and the generated Faust functions `fq` (port quantities) and `fj` (their Newton
+Jacobian) use the same expressions.
 
 ### The program
 
@@ -436,6 +447,11 @@ circuit's own sources, relative RMS difference of each output. Speed is `faustpr
 - The Faust programs compute what the Rust model computes: within 3e-14 relative RMS, rendered by
   `faustprobe --double` from the same input (`crates/bs-engine/tests/export_faust_dk.rs`), and within 4e-16 for the
   programs with live controls, with the controls moved (`faustprobe --set`).
+- The BJT regression tests in `dk.rs` compare `Cbe` with the engine at `vbe` of −0.1 nV, 0 and +0.1 nV.
+  With `IKR = 10 µA` and `vbc = −2 V`, they check that every Jacobian entry stays finite and that the
+  base-emitter charge and both its voltage slopes agree with the engine. A separate test checks the root
+  and its Newton slope below, at and above `x = 0`. Run all three with
+  `cargo test -p bs-engine --lib export_faust::dk::tests::bjt_`.
 - Most of the difference with the engine is the fixed-step trapezoidal rule at 48 kHz against the engine's adaptive
   steps. At 192 kHz the overdrive stage comes to 1.6e-3 and the envelope to 1.4e-4.
 - Oversampled, the overdrive stage at 48 kHz comes to 1.75e-3 (K = 2) and 4.0e-4 (K = 4), against the transient

@@ -127,6 +127,9 @@ pub enum Ex {
     /// natural logarithm
     Ln(E),
     Sqrt(E),
+    /// BJT base-charge root. BjtModel::eval substitutes 1 for a nonpositive
+    /// argument but retains the Newton slope of the raw argument divided by 2 times this root.
+    QbSqrt(E),
     Tan(E),
     Max(E, E),
     /// the second where the first is >= 0, else the third
@@ -258,6 +261,10 @@ pub fn eval(e: &Ex, v: &[f64]) -> f64 {
         Ex::Exp(a) => eval(a, v).cr_exp(),
         Ex::Ln(a) => eval(a, v).cr_ln(),
         Ex::Sqrt(a) => eval(a, v).sqrt(),
+        Ex::QbSqrt(a) => {
+            let x = eval(a, v);
+            if x <= 0.0 { 1.0 } else { x.sqrt() }
+        }
         Ex::Tan(a) => eval(a, v).cr_tan(),
         Ex::Max(a, b) => eval(a, v).max(eval(b, v)),
         Ex::Sel(c, a, b) => {
@@ -276,7 +283,7 @@ pub fn depends(e: &Ex) -> bool {
     match e {
         Ex::C(_) => false,
         Ex::V(_) => true,
-        Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) | Ex::Tan(a) => depends(a),
+        Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) | Ex::QbSqrt(a) | Ex::Tan(a) => depends(a),
         Ex::Add(a, b) | Ex::Mul(a, b) | Ex::Div(a, b) | Ex::Max(a, b) => depends(a) || depends(b),
         Ex::Sel(c, a, b) => depends(c) || depends(a) || depends(b),
     }
@@ -298,7 +305,7 @@ pub fn der(e: &E, j: usize) -> E {
         }
         Ex::Exp(a) => mul(e.clone(), der(a, j)),
         Ex::Ln(a) => div(der(a, j), a.clone()),
-        Ex::Sqrt(a) => div(der(a, j), mul(k(2.0), e.clone())),
+        Ex::Sqrt(a) | Ex::QbSqrt(a) => div(der(a, j), mul(k(2.0), e.clone())),
         Ex::Tan(a) => mul(add(k(1.0), mul(e.clone(), e.clone())), der(a, j)),
         Ex::Max(a, b) => sel(sub(a.clone(), b.clone()), der(a, j), der(b, j)),
         Ex::Sel(c, a, b) => sel(c.clone(), der(a, j), der(b, j)),
@@ -322,6 +329,11 @@ pub(super) fn faust_scope(exprs: &[E], names: &[String]) -> (Vec<String>, Vec<St
                 count(b, seen);
             }
             Ex::Exp(a) | Ex::Ln(a) | Ex::Sqrt(a) | Ex::Tan(a) => count(a, seen),
+            Ex::QbSqrt(a) => {
+                // Both the comparison and the positive arm use the argument.
+                count(a, seen);
+                count(a, seen);
+            }
             Ex::Sel(c, a, b) => {
                 count(c, seen);
                 count(a, seen);
@@ -364,6 +376,10 @@ pub(super) fn faust_scope(exprs: &[E], names: &[String]) -> (Vec<String>, Vec<St
                 Ex::Div(a, b) => format!("({}/{})", self.text(a), self.text(b)),
                 Ex::Exp(a) => format!("exp({})", self.text(a)),
                 Ex::Ln(a) => format!("log({})", self.text(a)),
+                Ex::QbSqrt(a) => {
+                    let x = self.text(a);
+                    format!("sqrt(select2({x} <= 0.0, {x}, 1.0))")
+                }
                 Ex::Sqrt(a) => format!("sqrt({})", self.text(a)),
                 Ex::Tan(a) => format!("tan({})", self.text(a)),
                 Ex::Max(a, b) => format!("max({}, {})", self.text(a), self.text(b)),
@@ -571,8 +587,8 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 q1
             } else {
                 let q2 = add(mul(k(m.inv_ikf), ibe.clone()), mul(k(m.inv_ikr), ibc.clone()));
-                let arg = max(add(k(1.0), mul(k(4.0), q2)), k(0.0));
-                mul(div(q1, k(2.0)), add(k(1.0), sqrt(arg)))
+                let arg = add(k(1.0), mul(k(4.0), q2));
+                mul(div(q1, k(2.0)), add(k(1.0), Rc::new(Ex::QbSqrt(arg))))
             };
             let ic = sub(sub(div(sub(ibe.clone(), ibc.clone()), qb.clone()), div(ibc.clone(), k(m.br))), bcn.clone());
             let ib = add(add(add(div(ibe, k(m.bf)), ben), div(ibc, k(m.br))), bcn);
@@ -602,7 +618,8 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                             argtf = mul(argtf, mul(tmp.clone(), tmp));
                         }
                     }
-                    diff = sel(v0.clone(), div(mul(ibe_q.clone(), add(k(1.0), argtf)), qb.clone()), diff);
+                    // The engine applies XTF only for vbe > 0. At zero the charges agree but their slopes can differ.
+                    diff = sel(neg(v0.clone()), diff, div(mul(ibe_q.clone(), add(k(1.0), argtf)), qb.clone()));
                 }
                 let qbe = add(mul(k(m.tf), diff), depletion(&v0, &m.be));
                 let qbc = add(mul(k(m.tr), ibc_q.clone()), depletion(&v1, &m.bc));
@@ -867,6 +884,7 @@ fn scale_var(e: &E, sc: f64, memo: &mut HashMap<*const Ex, E>) -> E {
         Ex::Exp(a) => exp(s(a)),
         Ex::Ln(a) => ln(s(a)),
         Ex::Sqrt(a) => sqrt(s(a)),
+        Ex::QbSqrt(a) => Rc::new(Ex::QbSqrt(s(a))),
         Ex::Tan(a) => tan(s(a)),
         Ex::Max(a, b) => max(s(a), s(b)),
         Ex::Sel(c, a, b) => sel(s(c), s(a), s(b)),
@@ -1927,6 +1945,7 @@ fn shift(e: &E, off: usize, memo: &mut HashMap<*const Ex, E>) -> E {
         Ex::Exp(a) => Rc::new(Ex::Exp(s(a))),
         Ex::Ln(a) => Rc::new(Ex::Ln(s(a))),
         Ex::Sqrt(a) => Rc::new(Ex::Sqrt(s(a))),
+        Ex::QbSqrt(a) => Rc::new(Ex::QbSqrt(s(a))),
         Ex::Tan(a) => Rc::new(Ex::Tan(s(a))),
         Ex::Max(a, b) => Rc::new(Ex::Max(s(a), s(b))),
         Ex::Sel(c, a, b) => Rc::new(Ex::Sel(s(c), s(a), s(b))),
@@ -2825,6 +2844,57 @@ mod tests {
     }
     fn close(a: f64, b: f64) -> bool {
         close_to(a, b, 1e-9)
+    }
+
+    // Germanium makes the diffusion slope visible even at zero bias. A small IKR
+    // drives 1 + 4 q2 negative when the collector junction is reverse biased.
+    fn germanium(ikr: f64) -> PDev {
+        port(&format!(
+            r#"{{"bsc":1,"parts":[{{"id":"Q1","type":"pnp","pins":[[0,0],[10,0],[20,0]],"p":{{"is":2.43e-5,"bf":172,"nf":1.055,
+            "nr":1.055,"vaf":25,"var":25,"ikf":0.143,"ikr":{ikr},"cje":1.1e-10,"vje":0.3,"tf":1.56e-7,"xtf":3,"vtf":5,
+            "eg":0.67,"tnom":25}}}},{{"id":"G1","type":"gnd","pins":[[0,0]]}}],"wires":[]}}"#
+        ))
+    }
+
+    #[test]
+    fn bjt_diffusion_uses_the_reverse_slope_at_zero() {
+        let p = germanium(0.143);
+        let Src::Bjt(bjt) = &p.srcs[0].0 else { panic!() };
+        let slope = der(&p.q[2], 0);
+        for vbe in [-1e-10, 0.0, 1e-10] {
+            let got = eval(&slope, &[vbe, -2.0]);
+            let want = bjt.dk_caps(vbe, -2.0).0;
+            assert!(close(got, want), "Cbe at {vbe}: {got:e} against {want:e}");
+        }
+    }
+
+    #[test]
+    fn bjt_base_charge_root_uses_unclipped_newton_slope() {
+        let root = Rc::new(Ex::QbSqrt(var(0)));
+        let slope = der(&root, 0);
+        for (x, y) in [(-1.0, 1.0), (0.0, 1.0), (0.25, 0.5), (4.0, 2.0)] {
+            assert_eq!(eval(&root, &[x]), y);
+            assert_eq!(eval(&slope, &[x]), 0.5 / y);
+        }
+    }
+
+    #[test]
+    fn bjt_base_charge_fallback_keeps_the_engine_newton_slopes() {
+        let p = germanium(1e-5);
+        let Src::Bjt(bjt) = &p.srcs[0].0 else { panic!() };
+        for vbe in [0.005, -0.01, 0.0] {
+            let v = [vbe, -2.0];
+            for q in &p.q {
+                assert!(eval(q, &v).is_finite());
+                for j in 0..2 {
+                    assert!(eval(&der(q, j), &v).is_finite(), "non-finite Jacobian at {v:?}, column {j}");
+                }
+            }
+            let [qbe, _, _, cross] = bjt.dk_charges(vbe, v[1], v[1]);
+            assert!(close(eval(&p.q[2], &v), qbe));
+            assert!(close(eval(&der(&p.q[2], 0), &v), bjt.dk_caps(vbe, v[1]).0));
+            assert!(close(eval(&der(&p.q[2], 1), &v), cross));
+        }
     }
 
     /// The slope of each port's charges is the capacitance the engine computes at the same junction voltages, from
