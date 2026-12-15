@@ -511,6 +511,8 @@ impl Jfet {
             bfac: t.bfac,
             rd: if md.rd != 0.0 { md.rd / (md.area * m) } else { 0.0 },
             rs: if md.rs != 0.0 { md.rs / (md.area * m) } else { 0.0 },
+            gs: super::DepQ { cz: t.tcgs * md.area * m, pb: t.tpot, m: 0.5, fcv: t.cordep, f1: t.f1, f2: t.f2, f3: t.f3 },
+            gd: super::DepQ { cz: t.tcgd * md.area * m, pb: t.tpot, m: 0.5, fcv: t.cordep, f1: t.f1, f2: t.f2, f3: t.f3 },
         }
     }
     /// The gate-source and gate-drain capacitances at `vgs`, `vgd` (n-channel sense), times area and multiplier.

@@ -12,6 +12,10 @@
 //! - a JFET: two ports (gate-source and gate-drain), the gate diodes and the drain current behind RS and RD;
 //! - an analog multiplier (`mult`): a voltage source driven by the product of its two input voltages.
 //!
+//! A port's junction charges (depletion, diffusion) are quantities of the port too, in coulombs: the trapezoidal rule
+//! takes their current, `2/T Q~ - 4/T y'`, with one state `y = Q~ - y'` each, so the capacitances follow the bias. With
+//! the `table` and `omega` solvers, which take one port quantity, they are linear capacitors at the operating point.
+//!
 //! Each port's current is an expression ([`Ex`]) of its junction voltages. The same expression gives the reference
 //! simulation here ([`DkModel::run`]), the Faust text, and, differentiated, the Jacobian of the Newton iteration of
 //! both, so the Rust model and the program compute the same thing.
@@ -471,8 +475,11 @@ struct PDev {
     q: Vec<E>,
     /// where each local current enters the MNA right-hand side: (unknown, coefficient)
     qto: Vec<Vec<(usize, f64)>>,
-    /// junction voltages = terminal voltages - rs q (series resistances), nv x nq
+    /// junction voltages = terminal voltages - rs q (series resistances), nv x nq; a charge's column is the path of its
+    /// current
     rs: Vec<Vec<f64>>,
+    /// which local quantities are charges (coulombs, whose current the trapezoidal rule takes) rather than currents
+    charge: Vec<bool>,
     /// the Newton step limit of each local voltage
     lims: Vec<Lim>,
     ignored: Vec<String>,
@@ -494,7 +501,23 @@ fn along(p: usize, n: usize, s: f64) -> Vec<(usize, f64)> {
     vec![(p, -s), (n, s)]
 }
 
-fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize, usize, f64)>) -> PDev {
+/// The depletion charge `d` at the junction voltage `v` ([`crate::devices::semi::DepQ`]). The power law's v is held
+/// at FC pb or below, so the branch the selection drops never takes the logarithm of 0 or less.
+fn depletion(v: &E, d: &crate::devices::semi::DepQ) -> E {
+    if d.cz == 0.0 {
+        return k(0.0);
+    }
+    let vl = neg(max(neg(v.clone()), k(-d.fcv)));
+    let arg = sub(k(1.0), div(vl, k(d.pb)));
+    let low = mul(k(d.pb * d.cz / (1.0 - d.m)), sub(k(1.0), exp(mul(k(1.0 - d.m), ln(arg)))));
+    let sq = sub(mul(v.clone(), v.clone()), k(d.fcv * d.fcv));
+    let high = add(k(d.cz * d.f1), mul(k(d.cz / d.f2), add(mul(k(d.f3), sub(v.clone(), k(d.fcv))), mul(k(d.m / (2.0 * d.pb)), sq))));
+    sel(sub(v.clone(), k(d.fcv)), high, low)
+}
+
+/// A port part. With `fixed_caps` its charges are left out (the caller adds its capacitances at the operating point to
+/// the linear network); otherwise each junction's charge is one more local quantity.
+fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize, usize, f64)>, fixed_caps: bool) -> PDev {
     let p = &c.parts[idx];
     let v0 = var(0);
     let v1 = var(1);
@@ -506,13 +529,23 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             if let Some(bv) = m.bv {
                 q = sub(q, mul(k(m.is), exl(div(neg(add(k(bv), v0.clone())), k(m.vtebrk)))));
             }
+            let mut qs = vec![q.clone()];
+            let mut rs = vec![m.rs];
+            let mut charge = vec![false];
+            if !fixed_caps && (m.tt != 0.0 || m.dep.cz != 0.0 || m.depsw.cz != 0.0) {
+                // the charge sits at the junction, behind RS like the current
+                qs.push(add(add(mul(k(m.tt), q), depletion(&v0, &m.dep)), depletion(&v0, &m.depsw)));
+                rs.push(m.rs);
+                charge.push(true);
+            }
             PDev {
                 id: p.id.clone(),
                 kind: "diode",
                 vpairs: vec![(m.a, m.k, 1.0)],
-                q: vec![q],
-                qto: vec![along(m.a, m.k, 1.0)],
-                rs: vec![vec![m.rs]],
+                qto: vec![along(m.a, m.k, 1.0); qs.len()],
+                q: qs,
+                rs: vec![rs],
+                charge,
                 lims: vec![match (Lim::pn(m.vte, m.is), m.bv) {
                     (Lim::Pn { vt, vcrit }, Some(bv)) => Lim::PnBv { vt, vcrit, bv, vtb: m.vtebrk },
                     (l, _) => l,
@@ -527,6 +560,7 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             let s = if m.pnp { -1.0 } else { 1.0 };
             let ibe = junction_rev(&v0, m.is_be, m.vtf);
             let ibc = junction_rev(&v1, m.is_bc, m.vtr);
+            let (ibe_q, ibc_q) = (ibe.clone(), ibc.clone());
             let ben = add(junction_rev(&v0, m.ise, m.vte), mul(k(GMIN), v0.clone()));
             let bcn = add(junction_rev(&v1, m.isc, m.vtc), mul(k(GMIN), v1.clone()));
             let q1 = div(k(1.0), sub(sub(k(1.0), mul(k(m.inv_vaf), v1.clone())), mul(k(m.inv_var), v0.clone())));
@@ -542,6 +576,38 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             let mut q = vec![add(ib.clone(), ic.clone()), neg(ic)];
             let mut qto = vec![along(m.b, m.e, s), along(m.b, m.c, s)];
             let mut rs = vec![vec![m.rb + m.re, m.rb], vec![m.rb, m.rb + m.rc]];
+            let mut charge = vec![false, false];
+            if !fixed_caps {
+                // bjtload.c's qbe: TF times the forward current, raised by XTF (with VTF and ITF) and divided by qb where
+                // the junction conducts forward, plus the depletion charge
+                let mut diff = ibe_q.clone();
+                if m.tf != 0.0 {
+                    let mut argtf = k(m.xtf);
+                    if m.xtf != 0.0 {
+                        if m.ovtf != 0.0 {
+                            argtf = mul(argtf, exp(mul(v1.clone(), k(m.ovtf))));
+                        }
+                        if m.itf != 0.0 {
+                            let tmp = div(ibe_q.clone(), add(ibe_q.clone(), k(m.itf)));
+                            argtf = mul(argtf, mul(tmp.clone(), tmp));
+                        }
+                    }
+                    diff = sel(v0.clone(), div(mul(ibe_q.clone(), add(k(1.0), argtf)), qb.clone()), diff);
+                }
+                let qbe = add(mul(k(m.tf), diff), depletion(&v0, &m.be));
+                let qbc = add(mul(k(m.tr), ibc_q.clone()), depletion(&v1, &m.bc));
+                // the charges' currents take the junction currents' paths; the outer part of CJC (XCJC < 1) runs from
+                // the outer base, through RC only, at the inner voltage v1
+                for (qq, to, col) in [(qbe, along(m.b, m.e, s), [m.rb + m.re, m.rb]), (qbc, along(m.b, m.c, s), [m.rb, m.rb + m.rc]), (depletion(&v1, &m.bx), along(m.b, m.c, s), [0.0, m.rc])] {
+                    if cval(&qq) != Some(0.0) {
+                        q.push(qq);
+                        qto.push(to);
+                        rs[0].push(col[0]);
+                        rs[1].push(col[1]);
+                        charge.push(true);
+                    }
+                }
+            }
             if m.rb_var {
                 // the base resistance is rbb(v) = rb + (rbb - rb): RB stays in rs, and (rbb - rb) ib is a third
                 // quantity, a voltage both junctions lose, that enters no node of the network
@@ -549,6 +615,7 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 qto.push(Vec::new());
                 rs[0].push(1.0);
                 rs[1].push(1.0);
+                charge.push(false);
             }
             PDev {
                 id: p.id.clone(),
@@ -557,6 +624,7 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 q,
                 qto,
                 rs,
+                charge,
                 lims: vec![Lim::pn(m.vtf, m.is_be), Lim::pn(m.vtr, m.is_bc)],
                 ignored: m.ignored.iter().map(|s| s.to_string()).collect(),
                 srcs: vec![(Src::Bjt(Box::new(t)), 1.0)],
@@ -569,13 +637,29 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             let igs = add(junction_rev(&v0, m.is, m.vtn), mul(k(GMIN), v0.clone()));
             let igd = add(junction_rev(&v1, m.is, m.vtn), mul(k(GMIN), v1.clone()));
             let id = jfet_id(&v0, &v1, &m);
+            let mut q = vec![add(igs, id.clone()), sub(igd, id)];
+            let mut qto = vec![along(m.g, m.s, s), along(m.g, m.d, s)];
+            let mut rs = vec![vec![m.rs, 0.0], vec![0.0, m.rd]];
+            let mut charge = vec![false, false];
+            if !fixed_caps {
+                for (qq, to, col) in [(depletion(&v0, &m.gs), along(m.g, m.s, s), [m.rs, 0.0]), (depletion(&v1, &m.gd), along(m.g, m.d, s), [0.0, m.rd])] {
+                    if cval(&qq) != Some(0.0) {
+                        q.push(qq);
+                        qto.push(to);
+                        rs[0].push(col[0]);
+                        rs[1].push(col[1]);
+                        charge.push(true);
+                    }
+                }
+            }
             PDev {
                 id: p.id.clone(),
                 kind: "jfet",
                 vpairs: vec![(m.g, m.s, s), (m.g, m.d, s)],
-                q: vec![add(igs, id.clone()), sub(igd, id)],
-                qto: vec![along(m.g, m.s, s), along(m.g, m.d, s)],
-                rs: vec![vec![m.rs, 0.0], vec![0.0, m.rd]],
+                q,
+                qto,
+                rs,
+                charge,
                 lims: vec![Lim::pn(m.vtn, m.is), Lim::pn(m.vtn, m.is)],
                 ignored: Vec::new(),
                 srcs: vec![(Src::Jfet(Box::new(t)), 1.0)],
@@ -598,6 +682,7 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 q: vec![div(mul(v0, v1), k(p.num("scale", 10.0)))],
                 qto: vec![vec![(br, 1.0)]],
                 rs: vec![vec![0.0], vec![0.0]],
+                charge: vec![false],
                 lims: vec![Lim::None, Lim::None],
                 ignored: vec!["its output swing and bandwidth".into()],
                 srcs: vec![(Src::Mult, 1.0)],
@@ -684,6 +769,7 @@ fn build_opamp(c: &Circuit, idx: usize, nd: &OpampNodes, lin: &mut Vec<(usize, u
         q: vec![clamp, drive],
         qto: vec![vec![(ni, -1.0)], vec![(out, 1.0)]],
         rs: vec![vec![0.0; 2]; nv],
+        charge: vec![false; 2],
         lims: vec![Lim::None; nv],
         ignored,
         srcs: vec![(Src::Opamp, 1.0)],
@@ -704,6 +790,18 @@ fn merge_diodes(devs: Vec<PDev>) -> Vec<PDev> {
                 let mut memo = HashMap::new();
                 let qd = scale_var(&d.q[0], o, &mut memo);
                 m.q[0] = add(m.q[0].clone(), mul(k(o), qd));
+                // the charges add the same way
+                if d.q.len() > 1 {
+                    let qc = mul(k(o), scale_var(&d.q[1], o, &mut memo));
+                    if m.q.len() > 1 {
+                        m.q[1] = add(m.q[1].clone(), qc);
+                    } else {
+                        m.q.push(qc);
+                        m.qto.push(m.qto[0].clone());
+                        m.rs[0].push(0.0);
+                        m.charge.push(true);
+                    }
+                }
                 m.id = format!("{}+{}", m.id, d.id);
                 m.ignored.extend(d.ignored);
                 let lim = |l: Lim| match l {
@@ -814,7 +912,7 @@ impl PDev {
             for i in 0..nv {
                 g[i] = v[i] - vt[i];
                 jm[i][i] = 1.0;
-                for a in 0..nq {
+                for a in (0..nq).filter(|&a| !self.charge[a]) {
                     g[i] += self.rs[i][a] * q[a];
                     for j in 0..nv {
                         jm[i][j] += self.rs[i][a] * eval(&jac[a][j], &v);
@@ -1267,7 +1365,7 @@ pub struct DkModel {
     pub linearized: Vec<String>,
     /// model features the ports leave out, "D1: ISR"
     pub ignored: Vec<String>,
-    /// port parts whose junction capacitances are fixed at their operating-point value
+    /// port parts whose junction capacitances are fixed at their operating-point value (the table and omega solvers)
     pub fixed_caps: Vec<String>,
     /// nodes only ports touch, held by gmin to ground
     pub gmin_nodes: Vec<String>,
@@ -1290,8 +1388,11 @@ fn bad(m: impl Into<String>, fix: impl Into<String>) -> Vec<Diag> {
 }
 
 /// Build the DK model of `c` from inputs to outputs (already checked by the caller), at the sample rates `srs`.
-/// With `rails`, the op-amps are rail-clipping ports ([`build_opamp`]) instead of their linearized macro model.
-pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], iters: usize, controls: &[super::Control], rails: bool) -> Result<DkModel, Vec<Diag>> {
+/// With `rails`, the op-amps are rail-clipping ports ([`build_opamp`]) instead of their linearized macro model. With
+/// `fixed_caps`, the ports' junction capacitances are linear capacitors at their operating-point value (the one-voltage
+/// solvers need it); otherwise their charges follow the bias.
+#[allow(clippy::too_many_arguments)]
+pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], iters: usize, controls: &[super::Control], rails: bool, fixed_caps: bool) -> Result<DkModel, Vec<Diag>> {
     let so = SimOptions::for_circuit(c);
     let mut eng = crate::analysis::engine_for(c, &so)?;
     eng.op().map_err(|d| vec![d])?;
@@ -1308,7 +1409,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
     for (i, p) in c.parts.iter().enumerate() {
         if port_kind(p).is_some() {
             is_port[i] = true;
-            devs.push(build_port(c, i, &mut branch, &mut extra));
+            devs.push(build_port(c, i, &mut branch, &mut extra, fixed_caps));
         } else if rails && p.kind == "opamp" {
             let node = |what: &str| (0..eng.unk.len()).find(|&i| eng.unk_name(i) == format!("{} internal node {what}", p.id).as_str());
             let Some(ni) = node("pole") else {
@@ -1347,7 +1448,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
         let vt: Vec<f64> = d.vpairs.iter().map(|&(a, b, s)| s * (x_op[a] - x_op[b])).collect();
         let vj = d.junction_op(&vt);
         q_op.extend(d.q.iter().map(|e| eval(e, &vj)));
-        let cs = d.caps(&vj);
+        let cs = if fixed_caps { d.caps(&vj) } else { Vec::new() };
         has_caps.push(cs.iter().any(|x| x.2 != 0.0));
         caps.extend(cs);
         v_op.extend(vj);
@@ -1445,6 +1546,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
     let mut nmat = zeros(nt, nq);
     let mut pv = zeros(nv, nt);
     let mut rs = zeros(nv, nq);
+    let mut qcharge = vec![false; nq];
     let mut q = Vec::new();
     let mut lims = Vec::new();
     let mut ports = Vec::new();
@@ -1468,6 +1570,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
             }
             for a2 in 0..d.nq() {
                 rs[ov + i][oq + a2] = d.rs[i][a2];
+                qcharge[oq + a2] = d.charge[a2];
             }
         }
         // shift the local voltage indices to the global ones
@@ -1518,8 +1621,14 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
     // drop the ground row and column
     let g0: Mat = (1..=nt).map(|i| gm[i][1..].to_vec()).collect();
     let c0m: Mat = (1..=nt).map(|i| cm[i][1..].to_vec()).collect();
+    // the states: the linear capacitors' (x = R z - x', from C = L R) and one per charge (y = Q~ - y'): the
+    // trapezoidal rule's history of the charge is 4/T y, and the charge's current at the step 2/T Q~ - 4/T y'
     let (l, r) = rank_factor(&c0m);
-    let nx = r.len();
+    let nl = r.len();
+    let chq: Vec<usize> = (0..nq).filter(|&a| qcharge[a]).collect();
+    let nx = nl + chq.len();
+    let mut rext = r.clone();
+    rext.extend((0..chq.len()).map(|_| vec![0.0; nt]));
     let mut sets = Vec::new();
     for &sr in srs {
         let t = 1.0 / sr;
@@ -1539,14 +1648,17 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
         let ncol = nx + nu + nq;
         let mut rhs = zeros(nt, ncol);
         for i in 0..nt {
-            for a in 0..nx {
+            for a in 0..nl {
                 rhs[i][a] = 4.0 / t * l[i][a];
+            }
+            for (cc, &a) in chq.iter().enumerate() {
+                rhs[i][nl + cc] = -4.0 / t * nmat[i][a];
             }
             for j in 0..nu {
                 rhs[i][nx + j] = bu[i][j];
             }
             for a in 0..nq {
-                rhs[i][nx + nu + a] = nmat[i][a];
+                rhs[i][nx + nu + a] = if qcharge[a] { 2.0 / t * nmat[i][a] } else { nmat[i][a] };
             }
         }
         let mut z = zeros(nt, ncol);
@@ -1563,16 +1675,27 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
             let qs = mm.iter().map(|row| row[nx + nu..].to_vec()).collect();
             (xs, us, qs)
         };
-        let (a, b, cq) = split(&matmul(&r, &z));
+        let (a, b, cq) = split(&matmul(&rext, &z));
         let mut a = a;
         for (i, row) in a.iter_mut().enumerate() {
             row[i] -= 1.0;
+        }
+        let mut cq = cq;
+        for (cc, &qa) in chq.iter().enumerate() {
+            cq[nl + cc][qa] += 1.0;
         }
         let (d, e, f) = split(&matmul(&pv, &z));
         let mut f = f;
         for i in 0..nv {
             for j in 0..nq {
-                f[i][j] -= rs[i][j];
+                f[i][j] -= if qcharge[j] { 2.0 / t * rs[i][j] } else { rs[i][j] };
+            }
+        }
+        // a charge's current through the series resistances: its history part
+        let mut d = d;
+        for (cc, &qa) in chq.iter().enumerate() {
+            for i in 0..nv {
+                d[i][nl + cc] += 4.0 / t * rs[i][qa];
             }
         }
         let (g, h, kk) = split(&matmul(&po, &z));
@@ -1596,7 +1719,7 @@ pub fn build(c: &Circuit, inputs: &[String], outputs: &[String], srs: &[f64], it
             let rows: Mat = vres.iter().map(|v| z[v.branch - 1].clone()).collect();
             let (lx, lu, lq) = split(&rows);
             let l0 = (0..nr).map(|a| i_op[a] - dot(&lq[a], &q_op)).collect();
-            Some(Wb { w, kx: matmul(&r, &mf), kv: matmul(&pv, &mf), ky: matmul(&po, &mf), lx, lu, lq, l0 })
+            Some(Wb { w, kx: matmul(&rext, &mf), kv: matmul(&pv, &mf), ky: matmul(&po, &mf), lx, lu, lq, l0 })
         };
         sets.push(DkMats { sr, a, b, c: cq, d, e, f, g, h, k: kk, c0, a0: vec![0.0; nx], g0: vec![0.0; ny], wb, table: None });
     }
@@ -2667,4 +2790,68 @@ pub(super) fn write_fn(t: &mut String, head: &str, defs: &[String], outs: &[Stri
         wln!(t, "    {d}");
     }
     wln!(t, "}};");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn port(json: &str) -> PDev {
+        let c = crate::load(json).unwrap();
+        let idx = c.parts.iter().position(|p| port_kind(p).is_some()).unwrap();
+        build_port(&c, idx, &mut 1000, &mut Vec::new(), false)
+    }
+
+    fn close_to(a: f64, b: f64, rel: f64) -> bool {
+        (a - b).abs() <= rel * b.abs() + 1e-24
+    }
+    fn close(a: f64, b: f64) -> bool {
+        close_to(a, b, 1e-9)
+    }
+
+    /// The slope of each port's charges is the capacitance the engine computes at the same junction voltages, from
+    /// reverse bias through the depletion law's quadratic continuation (above FC pb) to the diffusion charge.
+    #[test]
+    fn the_charges_slope_is_the_engines_capacitance() {
+        let d = port(
+            r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[10,0]],"p":{"is":2.5e-9,"n":1.8,"rs":0.5,"cjo":4e-12,"m":0.4,
+            "vj":0.6,"fc":0.5,"tt":6e-9,"cjp":1e-12,"mjsw":0.3,"php":0.8}},{"id":"G1","type":"gnd","pins":[[10,0]]},
+            {"id":"G2","type":"gnd","pins":[[0,0]]}],"wires":[]}"#,
+        );
+        assert_eq!(d.charge, vec![false, true]);
+        let Src::Diode(dd) = &d.srcs[0].0 else { panic!() };
+        for v in [-5.0, -0.3, 0.0, 0.2, 0.29, 0.31, 0.5, 0.7] {
+            // TT times the current's slope: below -3 N Vt the diode port keeps the exponential where the engine takes
+            // the reverse cubic, a few parts in 1e8 of the capacitance here
+            let (got, want) = (eval(&der(&d.q[1], 0), &[v]), dd.dk_cap(v));
+            assert!(close_to(got, want, 1e-6), "diode at {v}: {got:e} against {want:e}");
+        }
+        let t = port(
+            r#"{"bsc":1,"parts":[{"id":"Q1","type":"npn","pins":[[0,0],[10,0],[20,0]],"p":{"is":1e-14,"bf":200,"vaf":80,"ikf":0.05,
+            "cje":20e-12,"vje":0.7,"mje":0.35,"cjc":8e-12,"vjc":0.6,"mjc":0.4,"xcjc":0.6,"fc":0.5,"tf":4e-10,"xtf":3,"vtf":5,
+            "itf":0.2,"tr":5e-8,"rb":10,"rc":1,"re":0.5,"mult":2}},{"id":"G1","type":"gnd","pins":[[0,0]]}],"wires":[]}"#,
+        );
+        assert_eq!(t.charge, vec![false, false, true, true, true]);
+        let Src::Bjt(tt) = &t.srcs[0].0 else { panic!() };
+        for (vbe, vbc) in [(-1.0, -5.0), (0.0, -2.0), (0.3, -1.0), (0.36, -0.2), (0.6, -3.0), (0.72, 0.2), (0.75, 0.4), (0.8, 0.7)] {
+            let v = [vbe, vbc];
+            let (cbe, cbc) = tt.dk_caps(vbe, vbc);
+            let got_be = eval(&der(&t.q[2], 0), &v);
+            let got_bc = eval(&der(&t.q[3], 1), &v) + eval(&der(&t.q[4], 1), &v);
+            assert!(close(got_be, cbe), "BJT C_be at {v:?}: {got_be:e} against {cbe:e}");
+            assert!(close(got_bc, cbc), "BJT C_bc at {v:?}: {got_bc:e} against {cbc:e}");
+        }
+        let j = port(
+            r#"{"bsc":1,"parts":[{"id":"J1","type":"njf","pins":[[0,0],[10,0],[20,0]],"p":{"vto":-2,"beta":1e-3,"cgs":3e-12,
+            "cgd":1.5e-12,"pb":0.9,"fc":0.5,"rs":20,"rd":30}},{"id":"G1","type":"gnd","pins":[[0,0]]}],"wires":[]}"#,
+        );
+        assert_eq!(j.charge, vec![false, false, true, true]);
+        let Src::Jfet(jj) = &j.srcs[0].0 else { panic!() };
+        for (vgs, vgd) in [(-4.0, -10.0), (-1.0, -0.2), (0.3, 0.44), (0.46, 0.6)] {
+            let v = [vgs, vgd];
+            let (cgs, cgd) = jj.dk_caps(vgs, vgd);
+            let (got_gs, got_gd) = (eval(&der(&j.q[2], 0), &v), eval(&der(&j.q[3], 1), &v));
+            assert!(close(got_gs, cgs) && close(got_gd, cgd), "JFET at {v:?}: ({got_gs:e}, {got_gd:e}) against ({cgs:e}, {cgd:e})");
+        }
+    }
 }

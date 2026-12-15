@@ -161,16 +161,34 @@ The ports are the parts whose distortion the program keeps:
 | Analog multiplier (`mult`) | 2 inputs, 1 output | A voltage source `(X1 - X2)(Y1 - Y2) / scale + Z` behind the engine's 1 Ω. |
 | Op-amp, with `--opamps rails` | 1, or 2 with a second pole | The engine's op-amp: the gain stage into its pole node, the anti-windup clamp at the rails, the output clamped softly at the rails behind `rout` (below). |
 
-The junction capacitances (depletion and transit time) are fixed at their operating-point value. A note lists what
-the ports leave out where a model card uses it: the diode's recombination (`ISR`), high injection (`IKF`, `IKR`),
-tunnelling and soft reverse recovery; the BJT's `NKF`, quasi-saturation and substrate diode; the multiplier's output
-swing and bandwidth.
+A note lists what the ports leave out where a model card uses it: the diode's recombination (`ISR`), high injection (`IKF`, `IKR`),
+tunnelling and soft reverse recovery; the BJT's `NKF`, quasi-saturation, substrate diode and substrate capacitance
+(`CJS`); the multiplier's output swing and bandwidth.
+
+The junction charges follow the bias as in the engine: the depletion charge of each junction (`CJO`, `CJP` with its
+sidewall for a diode, `CJE`, `CJC` for a BJT, `CGS`, `CGD` for a JFET), with its quadratic continuation above
+`FC` times the built-in potential, and the diffusion charge (a diode's `TT` times its current; a BJT's `TF` times its
+forward current, with `XTF`, `VTF`, `ITF` and divided by qb, and `TR` times its reverse current). Each charge is one
+more quantity of the port, in coulombs, at the junction behind the series resistances; the part (1 - `XCJC`) of
+`CJC` runs from the outer base. The trapezoidal rule takes its current, `2/T Q~ - 4/T y'`, with one state `y`
+per charge (below), where the linear network had the capacitor at its operating-point value: the program has as
+many states as before, the Newton iteration as many port voltages, and `fq` and `fj` one row per charge. With the
+`table` and `omega` solvers, which take one port quantity, the capacitances stay at their operating-point value, and
+the export notes which parts' capacitances are fixed. The bias-dependent base resistance (below) takes the base current without the charges' part.
+
+With the capacitances fixed, the Maestro FZ-1 fuzz (three germanium 2N270s, TF = 0.156 µs, TR = 1.56 µs) stayed
+about 2e-2 off the transient however short the step: 3.2e-2 at 48 kHz, 2.03e-2 oversampled 2 times, 1.98e-2 at 4.
+With its charges it is 1.61e-2, 2.55e-3 and 5.57e-4: what remains at 48 kHz is the step itself, 20.8 µs against
+the charge the transistors store when they saturate, which oversampling removes
+(`junction_charges_that_follow_the_bias_follow_the_transient`). The program runs 6.4 times faster than real time
+against 10.5 with fixed capacitances (11 Newton iterations against 8, `faustprobe --double --time`).
 
 The BJT and JFET junctions take, below -3 N Vt, the reverse cubic `-IS (1 + (3 N Vt / (e v))^3)` that the engine
 and ngspice (`bjtload.c`, `jfetload.c`) put in place of the exponential there. With a germanium transistor (IS of
 tens of µA) the two differ by a sizeable part of the base current: the input stage of the Maestro FZ-1 fuzz, a 2N270
-follower whose base-collector junction sits at -5 Vt, was 3.9e-2 off the transient with the exponential and is
-2.8e-3 with the cubic (`a_germanium_bjt_in_reverse_bias_follows_the_transient`). The diode port keeps the exponential,
+follower whose base-collector junction sits at -5 Vt, was 3.9e-2 off the transient with the exponential, 2.8e-3
+with the cubic and its capacitances fixed, and is 1.65e-4 with its charges following the bias
+(`a_germanium_bjt_in_reverse_bias_follows_the_transient`). The diode port keeps the exponential,
 whose closed form the `omega` solver and the `wdf` root solve.
 
 A BJT whose model card gives RBM away from RB has the engine's bias-dependent base resistance (`bjtload.c`): with
@@ -190,7 +208,8 @@ derivative), so the program and the Rust model compute the same numbers.
 ### The program
 
 The trapezoidal rule at sample period T turns the circuit into, with `x` the states (as many as the rank of C, in
-volts for a capacitor), `u` the inputs, `v` the port voltages and `q` the port currents:
+volts for a capacitor, and one per junction charge, in coulombs: `y = Q~ - y'`), `u` the inputs, `v` the port
+voltages and `q` the port currents and charges:
 
 ```
 p = D x + E u + c0        v = p + F q(v)  (Newton, or a table, or the omega function)        q~ = q - q_op
@@ -507,9 +526,10 @@ circuit's setting, and noise sources are dropped.
 - `dk`: oversampling adds 24 samples of latency.
 - `dk`: OTAs and MOSFETs are linearized, and so are op-amps unless `--opamps rails` (which leaves out their slew
   rate); a BJT leaves out `NKF`, quasi-saturation (`RCO`) and the substrate diode (`ISS`), and its base resistance
-  with RBM is one more expression per transistor in each Newton step; the junction capacitances
-  are fixed (the Maestro FZ-1 fuzz, whose 2N270s have TR = 1.56 µs, is 3.2e-2 off the transient with them, 6.05e-3
-  without); the Newton iteration has a fixed number of steps and solves its Jacobian without pivoting; the
+  with RBM is one more expression per transistor in each Newton step; the junction charges follow the bias, but a
+  transistor that stores charge for much less than a sample period needs oversampling (the Maestro FZ-1 fuzz, whose
+  2N270s have TR = 1.56 µs: 1.61e-2 off the transient at 48 kHz, 2.55e-3 oversampled 2 times), and with the `table`
+  and `omega` solvers the capacitances are fixed at the operating point; the Newton iteration has a fixed number of steps and solves its Jacobian without pivoting; the
   `table` and `omega` solvers take one port voltage only; a node that
   only ports touch (two diodes in series with nothing else at their junction) is held to ground by 1e-12 S, and the
   export notes it.
@@ -524,7 +544,7 @@ circuit's setting, and noise sources are dropped.
 | `crates/bs-engine/src/export_faust/dk.rs` | The `dk` method: port expressions (`Ex`, `eval`, `der`), `build` (the matrices, the variable resistors and the Woodbury factors `Wb`), `s_exprs` (S), `DkModel::run`, `run_at`, `mats_at`, `response`, `choose_iters`, `DkModel::faust` |
 | `crates/bs-engine/src/export_faust/wdf.rs` | The `wdf` method: `build` (the parts, the series-parallel reduction, the root), `WdfModel::run`, `run_at`, `WdfModel::faust` |
 | `crates/bs-engine/src/export_faust/verify.rs` | `verify`, `against_ac`, `against_tran`, `against_ac_controls` and the `.faust.json` `Spec` of `bspice verify-faust` |
-| `crates/bs-engine/src/devices/semi/{diode,bjt,jfet}.rs` | `dk`, `dk_cap`, `dk_caps`: each device's parameters at its temperature, and its capacitances at a bias |
+| `crates/bs-engine/src/devices/semi/{diode,bjt,jfet}.rs` | `dk`, `dk_cap`, `dk_caps`: each device's parameters at its temperature (its charges as `DepQ` and transit times), and its capacitances at a bias (the `table` and `omega` solvers' fixed capacitances, and the test that the charges' slope is the engine's capacitance in `dk.rs`) |
 | `crates/bs-engine/tests/export_faust.rs` | The `sos` tests of the table above, and a compile of every program (either method) with the Faust compiler |
 | `crates/bs-engine/tests/export_faust_dk.rs` | `verify-faust` on the audio examples, the Faust programs against the Rust model with `faustprobe` (controls moved too; `tools/faust/README.md` says where the tools come from), the Baxandall at 25 pairs of pot positions, resistor sliders, `controls`, and small cases |
 | `crates/bs-cli/src/main.rs`, `crates/bs-cli/src/sim.rs` | `bspice export-faust`, `--list` and `bspice verify-faust`; `export_faust_doc`, shared with the MCP tool |

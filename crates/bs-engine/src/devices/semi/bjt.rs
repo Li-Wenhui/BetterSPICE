@@ -1486,6 +1486,9 @@ impl Bjt {
         if md.iss.is_some() {
             ignored.push("ISS");
         }
+        if t.tsubcap != 0.0 {
+            ignored.push("CJS");
+        }
         let inv = |g: f64| if g > 0.0 { 1.0 / (g * m) } else { 0.0 };
         super::BjtDk {
             c: self.n[0],
@@ -1514,6 +1517,14 @@ impl Bjt {
             rbm: t.trbm / m,
             // ib / IRB of one device is the whole base current over m IRB
             irb: t.tirb * m,
+            tf: t.ttf,
+            xtf: md.xtf,
+            ovtf: t.ovtf,
+            itf: t.titf * m,
+            tr: t.ttr,
+            be: super::DepQ { cz: t.tbecap * m, pb: t.tbepot, m: t.tmje, fcv: t.tdepcap, f1: t.tf1, f2: t.tf2, f3: t.tf3 },
+            bc: super::DepQ { cz: t.tbccap * md.xcjc * m, pb: t.tbcpot, m: t.tmjc, fcv: t.tf4, f1: t.tf5, f2: t.tf6, f3: t.tf7 },
+            bx: super::DepQ { cz: t.tbccap * (1.0 - md.xcjc) * m, pb: t.tbcpot, m: t.tmjc, fcv: t.tf4, f1: t.tf5, f2: t.tf6, f3: t.tf7 },
             ignored,
         }
     }

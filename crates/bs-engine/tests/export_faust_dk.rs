@@ -104,7 +104,9 @@ const GE_FOLLOWER: &str = r#"{"bsc":1,"name":"germanium emitter follower","parts
     "probes":[{"label":"OUT","kind":"v","at":[30,0]}]}"#;
 
 /// A BJT port takes the reverse cubic below -3 Vt as the engine does: the germanium follower, whose base current is
-/// mostly that region's leakage, follows the transient analysis. With the exponential there it was 3.9e-2 off.
+/// mostly that region's leakage, follows the transient analysis. With the exponential there it was 3.9e-2 off, and
+/// with the cubic but its capacitances fixed at the operating point 2.8e-3 (the base-collector one, 0.18 nF at
+/// zero bias, is in the 100k source's path).
 #[test]
 fn a_germanium_bjt_in_reverse_bias_follows_the_transient() {
     let c = bs_engine::load(GE_FOLLOWER).unwrap();
@@ -112,22 +114,23 @@ fn a_germanium_bjt_in_reverse_bias_follows_the_transient() {
     let r = against_tran(&c, &m, 0, 0.03).unwrap();
     assert!(r[0].1 < TOL_GE, "{r:?}");
 }
-const TOL_GE: f64 = 5e-3;
+const TOL_GE: f64 = 1e-3;
 
 /// The whole Maestro FZ-1 fuzz (after github.com/grwhitehead/us3213181, MIT, `ngspice/fuzztone.mod`, Attack and
-/// Volume at 0.99): the follower above, then two common-emitter stages, three 2N270s in all, with their capacitances
-/// (CJE, CJC, TF, TR) at zero. With `rbm_irb`, the model card's RBM = 26.8 and IRB = 0.686 mA: the base resistance
-/// falls from 308 ohms as the base current grows.
-fn fz1(rbm_irb: bool) -> String {
+/// Volume at 0.99): the follower above, then two common-emitter stages, three 2N270s in all. With `rbm_irb`, the
+/// model card's RBM = 26.8 and IRB = 0.686 mA: the base resistance falls from 308 ohms as the base current grows. With
+/// `caps`, its capacitances: CJE, CJC and the transit times TF = 0.156 us and TR = 1.56 us; without, none.
+fn fz1(rbm_irb: bool, caps: bool) -> String {
     let rb = if rbm_irb { r#""rb":308,"rbm":26.8,"irb":6.86e-4"# } else { r#""rb":308"# };
+    let caps = if caps { r#","cje":1.1e-10,"vje":0.3,"mje":0.5,"cjc":1.83e-10,"vjc":0.3,"mjc":0.5,"tf":1.56e-7,"tr":1.56e-6"# } else { "" };
     let model = format!(
         r#""is":2.43e-5,"bf":172,"nf":1.055,"vaf":25,"ikf":0.143,"ise":2.57e-6,"ne":1.99,"br":17.2,"nr":1.055,"var":25,
-        "ikr":0.143,"isc":8.35e-6,"nc":1.7,"rc":0.843,"re":0.172,{rb},"eg":0.67,"xti":9.32,"xtb":1.5,"fc":0.5,"tnom":25"#
+        "ikr":0.143,"isc":8.35e-6,"nc":1.7,"rc":0.843,"re":0.172,{rb},"eg":0.67,"xti":9.32,"xtb":1.5,"fc":0.5,"tnom":25{caps}"#
     );
     // nets: in [0,0], 1 [10,0], 2 [20,0], 3 [30,0], 4 (the -3.1 V rail) [30,-10], 5 [40,0], 6 [50,0], 7 [60,0],
     // 8 [70,0], 9 [80,0], 10 [90,0], out [100,0], ground [0,4]
     format!(
-        r#"{{"bsc":1,"name":"Maestro FZ-1 fuzz, no BJT capacitances","parts":[
+        r#"{{"bsc":1,"name":"Maestro FZ-1 fuzz","parts":[
     {{"id":"VIN","type":"vsin","pins":[[0,0],[0,4]],"p":{{"amp":0.14,"freq":440}}}},{{"id":"G1","type":"gnd","pins":[[0,4]]}},
     {{"id":"R14","type":"res","pins":[[0,0],[10,0]],"p":{{"r":100000}}}},
     {{"id":"C15","type":"cap","pins":[[10,0],[20,0]],"p":{{"c":1e-8}}}},
@@ -161,7 +164,7 @@ fn fz1(rbm_irb: bool) -> String {
 #[test]
 fn a_bias_dependent_base_resistance_follows_the_transient() {
     for rbm_irb in [true, false] {
-        let c = bs_engine::load(&fz1(rbm_irb)).unwrap();
+        let c = bs_engine::load(&fz1(rbm_irb, false)).unwrap();
         let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], ..Default::default() }).unwrap().dk.unwrap();
         assert!(m.ignored.iter().all(|s| !s.contains("RBM")), "{:?}", m.ignored);
         // a third port quantity per transistor only where the base resistance depends on the bias
@@ -172,14 +175,29 @@ fn a_bias_dependent_base_resistance_follows_the_transient() {
 }
 const TOL_FZ1: f64 = 8e-3;
 
-/// The FZ-1's program, with its bias-dependent base resistances (`tan` in `fq` and `fj`), against the model run in
-/// Rust.
+/// The junction charges follow the bias as the engine's do: the whole FZ-1, whose 2N270s store charge for TR = 1.56 us
+/// when they saturate, follows the transient analysis once the steps are short enough for it (2 times oversampled).
+/// With the capacitances fixed at the operating point it stayed 2.0e-2 off at 2 and at 4 times.
 #[test]
-fn the_program_with_a_bias_dependent_base_resistance_computes_what_the_model_computes() {
+fn junction_charges_that_follow_the_bias_follow_the_transient() {
+    let c = bs_engine::load(&fz1(true, true)).unwrap();
+    let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], oversample: 2, ..Default::default() }).unwrap().dk.unwrap();
+    assert!(m.fixed_caps.is_empty(), "{:?}", m.fixed_caps);
+    // per transistor: the two currents, the two charges and the base resistance's voltage, and a state per charge
+    assert_eq!((m.nv, m.nq), (6, 15));
+    let r = against_tran(&c, &m, 0, 0.03).unwrap();
+    assert!(r[0].1 < TOL_FZ1_CHARGES, "{r:?}");
+}
+const TOL_FZ1_CHARGES: f64 = 5e-3;
+
+/// The FZ-1's program, with its junction charges and bias-dependent base resistances (`tan` in `fq` and `fj`), against
+/// the model run in Rust.
+#[test]
+fn the_program_with_charges_and_a_bias_dependent_base_resistance_computes_what_the_model_computes() {
     let _probe = require_faustprobe!();
     let dir = std::env::temp_dir().join(format!("bs-faust-rbb-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let c = bs_engine::load(&fz1(true)).unwrap();
+    let c = bs_engine::load(&fz1(true, true)).unwrap();
     for (what, rel) in faust_against_rust_of(&dir, "fz1", &c, &FaustOpts { method: Method::Dk, ..Default::default() }, &[], 0.01) {
         eprintln!("{what}: faust vs rust {rel:.2e}");
         assert!(rel < 1e-9, "{what}: the program differs from the model by {rel:.2e}");

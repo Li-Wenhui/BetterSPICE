@@ -404,7 +404,25 @@ pub struct DiodeDk {
     pub bv: Option<f64>,
     pub vtebrk: f64,
     pub rs: f64,
+    /// the charge: TT times the current, the junction's depletion charge and the sidewall's
+    pub tt: f64,
+    pub dep: DepQ,
+    pub depsw: DepQ,
     pub ignored: Vec<&'static str>,
+}
+
+/// A depletion charge as the engine (and ngspice) computes it, at the device temperature: below `fcv` (FC times the
+/// built-in potential `pb`) `pb cz (1 - (1 - v / pb)^(1 - m)) / (1 - m)`, and above it the quadratic
+/// `cz f1 + cz / f2 (f3 (v - fcv) + m / (2 pb) (v^2 - fcv^2))`, which meets it with its slope. `cz` 0: no charge.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DepQ {
+    pub cz: f64,
+    pub pb: f64,
+    pub m: f64,
+    pub fcv: f64,
+    pub f1: f64,
+    pub f2: f64,
+    pub f3: f64,
 }
 
 /// A Gummel-Poon BJT as the Faust export sees it: the junction currents at the device temperature (IS, BF, BR, NF,
@@ -440,6 +458,17 @@ pub struct BjtDk {
     pub rb_var: bool,
     pub rbm: f64,
     pub irb: f64,
+    /// the charges of bjtload.c: base-emitter `tf` times the forward current (with XTF, VTF as `ovtf` = 1 / (1.44
+    /// VTF), ITF) plus `be`; base-collector `tr` times the reverse current plus `bc`; and `bx`, the part (1 - XCJC)
+    /// of CJC from the outer base
+    pub tf: f64,
+    pub xtf: f64,
+    pub ovtf: f64,
+    pub itf: f64,
+    pub tr: f64,
+    pub be: DepQ,
+    pub bc: DepQ,
+    pub bx: DepQ,
     pub ignored: Vec<&'static str>,
 }
 
@@ -462,4 +491,7 @@ pub struct JfetDk {
     pub bfac: f64,
     pub rd: f64,
     pub rs: f64,
+    /// the gate-source and gate-drain depletion charges
+    pub gs: DepQ,
+    pub gd: DepQ,
 }
