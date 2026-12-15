@@ -85,6 +85,35 @@ const RC: &str = r#"{"bsc":1,"name":"RC low-pass","parts":[
     "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[10,0]}],
     "probes":[{"label":"IN","kind":"v","at":[0,0]},{"label":"OUT","kind":"v","at":[10,0]}]}"#;
 
+/// The input stage of the Maestro FZ-1 fuzz (US patent 3,213,181, after github.com/grwhitehead/us3213181): a germanium
+/// 2N270 (Gert Willmann's model) as an emitter follower fed through 100k and 10n, its base held by 1M. Its
+/// base-collector junction sits at -0.136 V, about -5 Vt, where the engine (as ngspice's bjtload.c) takes the reverse
+/// cubic instead of the exponential; with IS = 24 uA the two differ by a tenth of a uA, 4 % of the base current.
+const GE_FOLLOWER: &str = r#"{"bsc":1,"name":"germanium emitter follower","parts":[
+    {"id":"VIN","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":0.14,"freq":440}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+    {"id":"R14","type":"res","pins":[[0,0],[10,0]],"p":{"r":100000}},
+    {"id":"C15","type":"cap","pins":[[10,0],[20,0]],"p":{"c":1e-8}},
+    {"id":"R20","type":"res","pins":[[20,0],[20,4]],"p":{"r":1000000}},{"id":"G2","type":"gnd","pins":[[20,4]]},
+    {"id":"Q16","type":"pnp","pins":[[30,-10],[20,0],[30,0]],"p":{"is":2.43e-5,"bf":172,"nf":1.055,"vaf":25,"ikf":0.143,
+        "ise":2.57e-6,"ne":1.99,"br":17.2,"nr":1.055,"var":25,"ikr":0.143,"isc":8.35e-6,"nc":1.7,"rc":0.843,"re":0.172,
+        "rb":308,"cje":1.1e-10,"vje":0.3,"mje":0.5,"cjc":1.83e-10,"vjc":0.3,"mjc":0.5,"tf":1.56e-7,"tr":1.56e-6,
+        "eg":0.67,"xti":9.32,"xtb":1.5,"fc":0.5,"tnom":25}},
+    {"id":"R19","type":"res","pins":[[30,0],[30,4]],"p":{"r":10000}},{"id":"G3","type":"gnd","pins":[[30,4]]},
+    {"id":"VB","type":"vdc","pins":[[40,4],[30,-10]],"p":{"v":3.1}},{"id":"G4","type":"gnd","pins":[[40,4]]}],
+    "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[30,0]}],
+    "probes":[{"label":"OUT","kind":"v","at":[30,0]}]}"#;
+
+/// A BJT port takes the reverse cubic below -3 Vt as the engine does: the germanium follower, whose base current is
+/// mostly that region's leakage, follows the transient analysis. With the exponential there it was 3.9e-2 off.
+#[test]
+fn a_germanium_bjt_in_reverse_bias_follows_the_transient() {
+    let c = bs_engine::load(GE_FOLLOWER).unwrap();
+    let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], ..Default::default() }).unwrap().dk.unwrap();
+    let r = against_tran(&c, &m, 0, 0.03).unwrap();
+    assert!(r[0].1 < TOL_GE, "{r:?}");
+}
+const TOL_GE: f64 = 5e-3;
+
 /// A linear circuit in DK form is the trapezoidal rule: an RC low-pass is the bilinear transform of 1 / (1 + sRC).
 #[test]
 fn an_rc_low_pass_in_dk_form_is_its_bilinear_transform() {

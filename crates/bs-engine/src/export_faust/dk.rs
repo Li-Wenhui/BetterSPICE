@@ -221,6 +221,20 @@ fn junction(v: &E, is: f64, vt: f64) -> E {
     }
     mul(k(is), sub(exl(div(v.clone(), k(vt))), k(1.0)))
 }
+/// A junction as bjtload.c and jfetload.c compute it: is (exp(v / vt) - 1) from -3 vt up, and below it the reverse
+/// cubic -is (1 + (3 vt / (e v))^3), which meets the exponential with its slope at -3 vt (`bjt::jdiode`,
+/// `jfet::gate`). The cubic leaves -is more slowly than the exponential: with a germanium IS (tens of uA) the
+/// difference is a sizeable part of the base current. The cubic's v is held at -3 vt or below, so the branch the
+/// selection drops never divides by zero.
+fn junction_rev(v: &E, is: f64, vt: f64) -> E {
+    if is == 0.0 {
+        return k(0.0);
+    }
+    let vr = neg(max(neg(v.clone()), k(3.0 * vt)));
+    let a = div(k(3.0 * vt / std::f64::consts::E), vr);
+    let cubic = mul(k(-is), add(k(1.0), mul(mul(a.clone(), a.clone()), a)));
+    sel(add(v.clone(), k(3.0 * vt)), junction(v, is, vt), cubic)
+}
 
 /// The value of `e` at the voltages `v`.
 pub fn eval(e: &Ex, v: &[f64]) -> f64 {
@@ -503,10 +517,10 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             let t = Bjt::new(p);
             let m = t.dk();
             let s = if m.pnp { -1.0 } else { 1.0 };
-            let ibe = junction(&v0, m.is_be, m.vtf);
-            let ibc = junction(&v1, m.is_bc, m.vtr);
-            let ben = add(junction(&v0, m.ise, m.vte), mul(k(GMIN), v0.clone()));
-            let bcn = add(junction(&v1, m.isc, m.vtc), mul(k(GMIN), v1.clone()));
+            let ibe = junction_rev(&v0, m.is_be, m.vtf);
+            let ibc = junction_rev(&v1, m.is_bc, m.vtr);
+            let ben = add(junction_rev(&v0, m.ise, m.vte), mul(k(GMIN), v0.clone()));
+            let bcn = add(junction_rev(&v1, m.isc, m.vtc), mul(k(GMIN), v1.clone()));
             let q1 = div(k(1.0), sub(sub(k(1.0), mul(k(m.inv_vaf), v1.clone())), mul(k(m.inv_var), v0.clone())));
             let qb = if m.inv_ikf == 0.0 && m.inv_ikr == 0.0 {
                 q1
@@ -533,8 +547,8 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             let t = Jfet::new(p);
             let m = t.dk();
             let s = if m.pjf { -1.0 } else { 1.0 };
-            let igs = add(junction(&v0, m.is, m.vtn), mul(k(GMIN), v0.clone()));
-            let igd = add(junction(&v1, m.is, m.vtn), mul(k(GMIN), v1.clone()));
+            let igs = add(junction_rev(&v0, m.is, m.vtn), mul(k(GMIN), v0.clone()));
+            let igd = add(junction_rev(&v1, m.is, m.vtn), mul(k(GMIN), v1.clone()));
             let id = jfet_id(&v0, &v1, &m);
             PDev {
                 id: p.id.clone(),

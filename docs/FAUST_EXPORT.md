@@ -166,6 +166,13 @@ the ports leave out where a model card uses it: the diode's recombination (`ISR`
 tunnelling and soft reverse recovery; the BJT's `NKF`, bias-dependent base resistance, quasi-saturation and substrate
 diode; the multiplier's output swing and bandwidth.
 
+The BJT and JFET junctions take, below -3 N Vt, the reverse cubic `-IS (1 + (3 N Vt / (e v))^3)` that the engine
+and ngspice (`bjtload.c`, `jfetload.c`) put in place of the exponential there. With a germanium transistor (IS of
+tens of µA) the two differ by a sizeable part of the base current: the input stage of the Maestro FZ-1 fuzz, a 2N270
+follower whose base-collector junction sits at -5 Vt, was 3.9e-2 off the transient with the exponential and is
+2.8e-3 with the cubic (`a_germanium_bjt_in_reverse_bias_follows_the_transient`). The diode port keeps the exponential,
+whose closed form the `omega` solver and the `wdf` root solve.
+
 Each port's current is one expression of its junction voltages. The same expression is evaluated by the reference
 model in Rust (`DkModel::run`), printed as the Faust functions `fq` (the currents) and `fj` (their Jacobian, its
 derivative), so the program and the Rust model compute the same numbers.
