@@ -1534,4 +1534,12 @@ impl Bjt {
         let o = self.md.eval(&self.t, vbe, vbc, vbc, vbc, 0.0, 1e-12);
         (o.capbe * self.md.mult, (o.capbc + o.capbx) * self.md.mult)
     }
+    /// The charges bjtload.c stores at the junction voltages `vbe`, `vbc` and `vbx` (outer base to inner collector)
+    /// in the npn sense, times the multiplier: qbe, qbc, qbx, and qbe's slope in vbc (its transcapacitance, through
+    /// VTF and qb). The test of the Faust export's charges compares with them.
+    pub fn dk_charges(&self, vbe: f64, vbc: f64, vbx: f64) -> [f64; 4] {
+        let o = self.md.eval(&self.t, vbe, vbc, vbc, vbx, 0.0, 1e-12);
+        let m = self.md.mult;
+        [o.qbe * m, o.qbc * m, o.qbx * m, o.geqcb * m]
+    }
 }

@@ -14,7 +14,9 @@
 //!
 //! A port's junction charges (depletion, diffusion) are quantities of the port too, in coulombs: the trapezoidal rule
 //! takes their current, `2/T Q~ - 4/T y'`, with one state `y = Q~ - y'` each, so the capacitances follow the bias. With
-//! the `table` and `omega` solvers, which take one port quantity, they are linear capacitors at the operating point.
+//! the `table` and `omega` solvers, which take one port quantity, they are linear capacitors at the operating point. A
+//! BJT whose base resistance carries charge currents it cannot take in rs (RBM, IRB) or whose outer CJC part (XCJC < 1)
+//! sits at the outer base has one more local voltage: the base resistance's current, linear in the others.
 //!
 //! Each port's current is an expression ([`Ex`]) of its junction voltages. The same expression gives the reference
 //! simulation here ([`DkModel::run`]), the Faust text, and, differentiated, the Jacobian of the Newton iteration of
@@ -469,7 +471,8 @@ struct PDev {
     kind: &'static str,
     /// the parts behind it (several diodes merged into one port), with their orientation
     srcs: Vec<(Src, f64)>,
-    /// the local voltages: v = sign (z[p] - z[n])
+    /// the local voltages: v = sign (z[p] - z[n]); a BJT's third one, its base resistance's current, has p = n and so
+    /// no terminal voltage (it is all its rs row)
     vpairs: Vec<(usize, usize, f64)>,
     /// the local currents, expressions of the local voltages
     q: Vec<E>,
@@ -573,10 +576,17 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
             };
             let ic = sub(sub(div(sub(ibe.clone(), ibc.clone()), qb.clone()), div(ibc.clone(), k(m.br))), bcn.clone());
             let ib = add(add(add(div(ibe, k(m.bf)), ben), div(ibc, k(m.br))), bcn);
-            let mut q = vec![add(ib.clone(), ic.clone()), neg(ic)];
-            let mut qto = vec![along(m.b, m.e, s), along(m.b, m.c, s)];
-            let mut rs = vec![vec![m.rb + m.re, m.rb], vec![m.rb, m.rb + m.rc]];
-            let mut charge = vec![false, false];
+            // the base resistance: RB, or rbb(v) with RBM away from RB
+            let rbase = if m.rb_var { rbb(&m, &ib, &qb) } else { k(m.rb) };
+            // each local quantity: its expression, where its current enters the network, its column of rs (what it
+            // takes from vb'e', from vb'c' and, as a third local voltage where there is one, the base resistance's
+            // current, which it carries with the sign -1) and whether it is a charge
+            let mut cols: Vec<(E, Vec<(usize, f64)>, [f64; 3], bool)> =
+                vec![(add(ib.clone(), ic.clone()), along(m.b, m.e, s), [m.rb + m.re, m.rb, -1.0], false), (neg(ic), along(m.b, m.c, s), [m.rb, m.rb + m.rc, -1.0], false)];
+            // the base resistance's current is a third local voltage (in amperes, with no terminal voltage) where the
+            // charges need it: rbb then carries the inner charges' currents too, as the engine's gx does, and the
+            // outer part of CJC sits between the outer base and the inner collector, vbx = vb'c' + rbb i
+            let mut i_rb = false;
             if !fixed_caps {
                 // bjtload.c's qbe: TF times the forward current, raised by XTF (with VTF and ITF) and divided by qb where
                 // the junction conducts forward, plus the depletion charge
@@ -596,36 +606,44 @@ fn build_port(c: &Circuit, idx: usize, branch: &mut usize, lin: &mut Vec<(usize,
                 }
                 let qbe = add(mul(k(m.tf), diff), depletion(&v0, &m.be));
                 let qbc = add(mul(k(m.tr), ibc_q.clone()), depletion(&v1, &m.bc));
+                let inner = cval(&qbe) != Some(0.0) || cval(&qbc) != Some(0.0);
+                // with RB = 0 the outer base is the inner one, and a fixed RB carries the inner charges' currents in rs
+                i_rb = m.rb != 0.0 && ((m.rb_var && inner) || m.bx.cz != 0.0);
+                let vbx = if i_rb { add(v1.clone(), mul(rbase.clone(), var(2))) } else { v1.clone() };
                 // the charges' currents take the junction currents' paths; the outer part of CJC (XCJC < 1) runs from
-                // the outer base, through RC only, at the inner voltage v1
-                for (qq, to, col) in [(qbe, along(m.b, m.e, s), [m.rb + m.re, m.rb]), (qbc, along(m.b, m.c, s), [m.rb, m.rb + m.rc]), (depletion(&v1, &m.bx), along(m.b, m.c, s), [0.0, m.rc])] {
+                // the outer base, through RC only
+                for (qq, to, col) in [
+                    (qbe, along(m.b, m.e, s), [m.rb + m.re, m.rb, -1.0]),
+                    (qbc, along(m.b, m.c, s), [m.rb, m.rb + m.rc, -1.0]),
+                    (depletion(&vbx, &m.bx), along(m.b, m.c, s), [0.0, m.rc, 0.0]),
+                ] {
                     if cval(&qq) != Some(0.0) {
-                        q.push(qq);
-                        qto.push(to);
-                        rs[0].push(col[0]);
-                        rs[1].push(col[1]);
-                        charge.push(true);
+                        cols.push((qq, to, col, true));
                     }
                 }
             }
             if m.rb_var {
-                // the base resistance is rbb(v) = rb + (rbb - rb): RB stays in rs, and (rbb - rb) ib is a third
-                // quantity, a voltage both junctions lose, that enters no node of the network
-                q.push(mul(sub(rbb(&m, &ib, &qb), k(m.rb)), ib));
-                qto.push(Vec::new());
-                rs[0].push(1.0);
-                rs[1].push(1.0);
-                charge.push(false);
+                // the base resistance is rbb(v) = rb + (rbb - rb): RB stays in rs, and (rbb - rb) times its current
+                // (ib where no charge passes it) is one more quantity, a voltage both junctions lose, that enters no
+                // node of the network
+                let i = if i_rb { var(2) } else { ib.clone() };
+                cols.push((mul(sub(rbase, k(m.rb)), i), Vec::new(), [1.0, 1.0, 0.0], false));
+            }
+            let mut vpairs = vec![(m.b, m.e, s), (m.b, m.c, s)];
+            let mut lims = vec![Lim::pn(m.vtf, m.is_be), Lim::pn(m.vtr, m.is_bc)];
+            if i_rb {
+                vpairs.push((m.b, m.b, s));
+                lims.push(Lim::None);
             }
             PDev {
                 id: p.id.clone(),
                 kind: "bjt",
-                vpairs: vec![(m.b, m.e, s), (m.b, m.c, s)],
-                q,
-                qto,
-                rs,
-                charge,
-                lims: vec![Lim::pn(m.vtf, m.is_be), Lim::pn(m.vtr, m.is_bc)],
+                rs: (0..vpairs.len()).map(|i| cols.iter().map(|c| c.2[i]).collect()).collect(),
+                vpairs,
+                q: cols.iter().map(|c| c.0.clone()).collect(),
+                qto: cols.iter().map(|c| c.1.clone()).collect(),
+                charge: cols.iter().map(|c| c.3).collect(),
+                lims,
                 ignored: m.ignored.iter().map(|s| s.to_string()).collect(),
                 srcs: vec![(Src::Bjt(Box::new(t)), 1.0)],
             }
@@ -2810,9 +2828,10 @@ mod tests {
     }
 
     /// The slope of each port's charges is the capacitance the engine computes at the same junction voltages, from
-    /// reverse bias through the depletion law's quadratic continuation (above FC pb) to the diffusion charge.
+    /// reverse bias through the depletion law's quadratic continuation (above FC pb) to the diffusion charge; a BJT's
+    /// charges are the engine's too, its outer CJC part at the outer base, and qbe's slope in vbc its transcapacitance.
     #[test]
-    fn the_charges_slope_is_the_engines_capacitance() {
+    fn the_charges_and_their_slopes_are_the_engines() {
         let d = port(
             r#"{"bsc":1,"parts":[{"id":"D1","type":"diode","pins":[[0,0],[10,0]],"p":{"is":2.5e-9,"n":1.8,"rs":0.5,"cjo":4e-12,"m":0.4,
             "vj":0.6,"fc":0.5,"tt":6e-9,"cjp":1e-12,"mjsw":0.3,"php":0.8}},{"id":"G1","type":"gnd","pins":[[10,0]]},
@@ -2827,18 +2846,33 @@ mod tests {
             assert!(close_to(got, want, 1e-6), "diode at {v}: {got:e} against {want:e}");
         }
         let t = port(
-            r#"{"bsc":1,"parts":[{"id":"Q1","type":"npn","pins":[[0,0],[10,0],[20,0]],"p":{"is":1e-14,"bf":200,"vaf":80,"ikf":0.05,
-            "cje":20e-12,"vje":0.7,"mje":0.35,"cjc":8e-12,"vjc":0.6,"mjc":0.4,"xcjc":0.6,"fc":0.5,"tf":4e-10,"xtf":3,"vtf":5,
-            "itf":0.2,"tr":5e-8,"rb":10,"rc":1,"re":0.5,"mult":2}},{"id":"G1","type":"gnd","pins":[[0,0]]}],"wires":[]}"#,
+            r#"{"bsc":1,"parts":[{"id":"Q1","type":"npn","pins":[[0,0],[10,0],[20,0]],"p":{"is":1e-14,"bf":200,"vaf":80,"var":20,
+            "ikf":0.05,"ikr":0.01,"cje":20e-12,"vje":0.7,"mje":0.35,"cjc":8e-12,"vjc":0.6,"mjc":0.4,"xcjc":0.6,"fc":0.5,"tf":4e-10,
+            "xtf":3,"vtf":5,"itf":0.2,"tr":5e-8,"rb":10,"rc":1,"re":0.5,"mult":2}},{"id":"G1","type":"gnd","pins":[[0,0]]}],"wires":[]}"#,
         );
         assert_eq!(t.charge, vec![false, false, true, true, true]);
+        // the outer part of CJC sits at the outer base: the base resistance's current is a third local voltage
+        assert_eq!(t.vpairs.len(), 3);
+        assert_eq!(t.vpairs[2].0, t.vpairs[2].1);
         let Src::Bjt(tt) = &t.srcs[0].0 else { panic!() };
+        let rb = tt.dk().rb;
         for (vbe, vbc) in [(-1.0, -5.0), (0.0, -2.0), (0.3, -1.0), (0.36, -0.2), (0.6, -3.0), (0.72, 0.2), (0.75, 0.4), (0.8, 0.7)] {
-            let v = [vbe, vbc];
+            // the charges themselves, with 20 mA in the base resistance: vbx is vbc + rb i
+            let i = 0.02;
+            let [qbe, qbc, qbx, cbe_vbc] = tt.dk_charges(vbe, vbc, vbc + rb * i);
+            let v = [vbe, vbc, i];
+            for (a, want) in [(2, qbe), (3, qbc), (4, qbx)] {
+                let got = eval(&t.q[a], &v);
+                assert!(close(got, want), "BJT charge {a} at {v:?}: {got:e} against {want:e}");
+            }
+            // their slopes, the outer part at vbx = vbc
+            let v = [vbe, vbc, 0.0];
             let (cbe, cbc) = tt.dk_caps(vbe, vbc);
             let got_be = eval(&der(&t.q[2], 0), &v);
+            let got_be_vbc = eval(&der(&t.q[2], 1), &v);
             let got_bc = eval(&der(&t.q[3], 1), &v) + eval(&der(&t.q[4], 1), &v);
             assert!(close(got_be, cbe), "BJT C_be at {v:?}: {got_be:e} against {cbe:e}");
+            assert!(close(got_be_vbc, cbe_vbc), "BJT d qbe / d vbc at {v:?}: {got_be_vbc:e} against {cbe_vbc:e}");
             assert!(close(got_bc, cbc), "BJT C_bc at {v:?}: {got_bc:e} against {cbc:e}");
         }
         let j = port(
