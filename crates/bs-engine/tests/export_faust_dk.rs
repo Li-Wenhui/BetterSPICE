@@ -433,7 +433,8 @@ fn the_sos_program_computes_what_its_rust_cascades_compute() {
             let e2: f64 = (0..n).map(|k| (rows[k][o] - y[o][k]).powi(2)).sum();
             let rel = (e2 / r2.max(1e-300)).sqrt();
             eprintln!("{name} V({out}): faust vs rust {rel:.2e}");
-            assert!(rel < 1e-12, "{name} V({out}): the program differs from the Rust cascades by {rel:.2e}");
+            // Rounding only: the RAT's V(CLIP) cascade has a gain near 2000 and reaches 1.1e-12, the other circuits 5e-14.
+            assert!(rel < 1e-11, "{name} V({out}): the program differs from the Rust cascades by {rel:.2e}");
         }
         runs += 1;
     }

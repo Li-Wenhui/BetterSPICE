@@ -48,6 +48,10 @@ fn at(f: f64) -> C64 {
 /// The circuit has no input source an export can take (a beeper driven by a pulse source).
 const NO_AUDIO_INPUT: &[&str] = &["active-buzzer-driver.bsc"];
 
+/// The pole-zero analysis cannot rebuild their AC response (the self check is off by 1e9 or more), so the sos method
+/// refuses them; their dk export is checked by `export_faust_dk.rs`.
+const PZ_REFUSED: &[&str] = &["bad-monkey-overdrive-jfet-gyrator-eq.bsc", "harmonic-percolator-germanium-silicon-fuzz.bsc"];
+
 #[test]
 fn every_cascade_rebuilds_the_ac_response_when_no_root_is_dropped() {
     let mut paths = 0;
@@ -59,6 +63,10 @@ fn every_cascade_rebuilds_the_ac_response_when_no_root_is_dropped() {
             Ok(x) => x,
             Err(d) if NO_AUDIO_INPUT.contains(&name.as_str()) => {
                 assert!(d[0].message.contains("no input voltage source"), "{name}: {:?}", d);
+                continue;
+            }
+            Err(d) if PZ_REFUSED.contains(&name.as_str()) => {
+                assert!(d.iter().any(|x| x.message.contains("rebuild its AC response only to")), "{name}: {:?}", d);
                 continue;
             }
             Err(d) => panic!("{name}: {d:?}"),
@@ -82,7 +90,7 @@ fn every_cascade_rebuilds_the_ac_response_when_no_root_is_dropped() {
 fn the_default_cut_changes_the_response_by_at_most_its_error_at_fmax() {
     for f in example_files() {
         let name = f.file_name().unwrap().to_string_lossy().into_owned();
-        if NO_AUDIO_INPUT.contains(&name.as_str()) {
+        if NO_AUDIO_INPUT.contains(&name.as_str()) || PZ_REFUSED.contains(&name.as_str()) {
             continue;
         }
         let c = load(&f);

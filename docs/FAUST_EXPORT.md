@@ -411,7 +411,9 @@ given. A rate outside 1 kHz to 768 kHz is refused before the method is chosen (L
 ### `sos`
 
 Measured on the 28 audio circuits of `examples/audio` and `examples/op-amp-circuits` on 5 December 2026. 27 export,
-with 52 transfers. The beeper driver has no audio input and is refused.
+with 52 transfers. The beeper driver has no audio input and is refused. Of the three pedals added on 15 December 2026
+(the RAT, the Bad Monkey and the Harmonic Percolator), the RAT exports; the pole-zero analysis of the other two rebuilds
+their AC response only to 1e9 or worse, so `sos` refuses them, and their `dk` exports are checked against the transient.
 
 | Comparison | Result |
 |---|---|
@@ -443,6 +445,9 @@ circuit's own sources, relative RMS difference of each output. Speed is `faustpr
 | `class-ab-complementary-emitter-follower-diode-bias` | Q1, Q2, D1, D2 | 5 | 3 | 1.4e-5 | 55× |
 | `tremolo-lfo-multiplier` | U1 (multiplier) | 0 | 2 | 1.0e-3 | |
 | `p-channel-jfet-voltage-controlled-attenuator-volume` (inputs VIN and VC) | J1 (op-amp linearized) | 1 | 2 | 6.0e-5 | |
+| `rat-distortion-lm308-diode-clipper` (`--opamps rails`) | U1, D1+D2, Q1 | 11 | 11 | 8.5e-3 | 21× |
+| `bad-monkey-overdrive-jfet-gyrator-eq` (`--opamps rails`, outputs AMP and MIXER) | U1 to U5, D1+D2, Q1, Q2, Q3 | 24 | 5 | 1.1e-3 (AMP), 2.1e-3 (MIXER) | 12× |
+| `harmonic-percolator-germanium-silicon-fuzz` | Q1 (germanium PNP), Q2, D2, D3 | 6 | 10 | 3.9e-3 | 16× |
 
 - The Faust programs compute what the Rust model computes: within 3e-14 relative RMS, rendered by
   `faustprobe --double` from the same input (`crates/bs-engine/tests/export_faust_dk.rs`), and within 4e-16 for the
@@ -532,7 +537,7 @@ A `<name>.faust.json` file next to the circuit changes the defaults:
 ```
 
 or `{"skip": "why"}`. Two audio examples have one: the JFET attenuator, whose control voltage `VC` ramps and is a
-second input, and the beeper driver, skipped. On 5 December 2026 `bspice verify-faust examples/audio` passes 26
+second input, and the beeper driver, skipped. On 15 December 2026 `bspice verify-faust examples/audio` passes 29
 circuits and skips 1.
 
 `sr` in a sidecar takes a rate from 1 kHz to 768 kHz and `oversample` 1 to 16, whatever the method.
