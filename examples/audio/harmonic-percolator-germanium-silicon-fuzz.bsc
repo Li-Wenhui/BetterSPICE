@@ -1,0 +1,72 @@
+{
+  "bsc": 1,
+  "name": "Harmonic Percolator: germanium PNP and silicon NPN stacked fuzz with an asymmetric clipper",
+  "category": "Audio",
+  "description": "The Interfax Harmonic Percolator as the Overbrew plugin documents it (stock values). A germanium PNP (2N404A) and a silicon NPN (2N3565) share their emitters, stacked between 9 V and ground, and a 47 µF capacitor makes that node an AC ground: each transistor is then a common-emitter stage with a collector-to-base resistor, cascaded through 1 µF. The germanium stage sits close to saturation. The output is clamped on one side by a germanium diode and on the other by a germanium diode behind 4.7 kΩ, which gives strong even harmonics. HARMONICS sets the drive and BALANCE the output level.",
+  "sim": {"dt":0.000005,"speed":0.002,"vRange":5,"simulate":{"stop":0.02,"maxStep":0.0000125}},
+  "parts": [
+    {"id":"V9","type":"vdc","pins":[[3,4],[3,8]],"p":{"v":9}},
+    {"id":"VI","type":"vsin","pins":[[9,4],[9,8]],"p":{"amp":0.2,"freq":440,"offset":0}},
+    {"id":"HARM","type":"pot","variant":"log","pins":[[15,14],[19,14],[17,16]],"p":{"r":100000,"pos":0.75}},
+    {"id":"C1","type":"cap","pins":[[21,18],[21,22]],"p":{"c":1e-10}},
+    {"id":"C2","type":"cap","pins":[[23,16],[27,16]],"p":{"c":4.7e-8}},
+    {"id":"Q1","type":"pnp","pins":[[32,18],[29,16],[32,14]],"p":{"is":2.4e-7,"bf":35,"br":2}},
+    {"id":"R1","type":"res","pins":[[25,24],[33,24]],"p":{"r":220000}},
+    {"id":"R2","type":"res","pins":[[35,20],[35,26]],"p":{"r":20000}},
+    {"id":"C5","type":"cap","pins":[[39,20],[39,26]],"p":{"c":1e-9}},
+    {"id":"C3","type":"cap","pins":[[35,6],[41,6]],"p":{"c":0.000047}},
+    {"id":"C4","type":"cap","pins":[[41,16],[45,16]],"p":{"c":0.000001}},
+    {"id":"Q2","type":"npn","pins":[[52,14],[49,16],[52,18]],"p":{"is":4.5e-15,"bf":200,"br":3}},
+    {"id":"R3","type":"res","pins":[[47,8],[57,8]],"p":{"r":750000}},
+    {"id":"R4","type":"res","pins":[[60,2],[60,8]],"p":{"r":91000}},
+    {"id":"C6","type":"cap","pins":[[59,14],[63,14]],"p":{"c":1e-7}},
+    {"id":"D3","type":"diode","variant":"signal","pins":[[65,20],[65,16]],"p":{"is":0.00000123,"n":1.5}},
+    {"id":"D2","type":"diode","variant":"signal","pins":[[69,16],[69,20]],"p":{"is":0.00000123,"n":1.5}},
+    {"id":"R5","type":"res","pins":[[69,20],[69,24]],"p":{"r":4700}},
+    {"id":"BALANCE","type":"pot","variant":"log","pins":[[79,14],[75,14],[77,16]],"p":{"r":50000,"pos":0.75}},
+    {"id":"RL","type":"res","pins":[[83,16],[83,22]],"p":{"r":1000000}},
+    {"id":"GND1","type":"gnd","pins":[[3,9]]},
+    {"id":"GND2","type":"gnd","pins":[[9,9]]},
+    {"id":"GND3","type":"gnd","pins":[[14,15]]},
+    {"id":"GND4","type":"gnd","pins":[[21,23]]},
+    {"id":"GND5","type":"gnd","pins":[[35,27]]},
+    {"id":"GND6","type":"gnd","pins":[[39,27]]},
+    {"id":"GND7","type":"gnd","pins":[[42,7]]},
+    {"id":"GND8","type":"gnd","pins":[[65,21]]},
+    {"id":"GND9","type":"gnd","pins":[[69,25]]},
+    {"id":"GND10","type":"gnd","pins":[[80,15]]},
+    {"id":"GND11","type":"gnd","pins":[[83,23]]}
+  ],
+  "wires": [
+    [3,8,3,9], [9,8,9,9], [14,14,15,14], [14,14,14,15], [21,22,21,23], [35,26,35,27],
+    [39,26,39,27], [41,6,42,6], [42,6,42,7], [65,20,65,21], [69,24,69,25], [79,14,80,14],
+    [80,14,80,15], [83,22,83,23], [3,2,3,4], [60,0,60,2], [77,16,77,17], [77,17,81,17],
+    [81,15,81,17], [81,15,83,15], [83,15,83,16], [9,3,9,4], [9,3,20,3], [20,3,20,14],
+    [19,14,20,14], [17,16,17,17], [17,17,21,17], [21,17,21,18], [21,16,21,17], [21,16,23,16],
+    [27,16,28,16], [28,16,29,16], [28,16,28,17], [24,17,28,17], [24,17,24,24], [24,24,25,24],
+    [45,16,46,16], [46,16,49,16], [46,8,46,16], [46,8,47,8], [32,6,32,13], [32,13,32,14],
+    [32,6,35,6], [32,13,33,13], [33,13,33,17], [33,17,40,17], [40,17,40,19], [40,19,52,19],
+    [52,18,52,19], [52,13,52,14], [52,13,53,13], [53,13,53,14], [53,14,58,14], [58,14,59,14],
+    [58,8,58,9], [58,9,58,14], [57,8,58,8], [58,9,60,9], [60,8,60,9], [63,14,65,14],
+    [65,14,65,15], [65,15,65,16], [65,15,69,15], [69,15,69,16], [69,14,69,15], [69,14,75,14],
+    [32,18,32,19], [32,19,34,19], [34,19,35,19], [35,19,35,20], [35,19,39,19], [39,19,39,20],
+    [34,19,34,24], [33,24,34,24], [39,15,39,19], [39,15,40,15], [40,15,40,16], [40,16,41,16]
+  ],
+  "labels": [
+    {"name":"V9","at":[3,2]},
+    {"name":"V9","at":[60,0]},
+    {"name":"OUT","at":[77,16]},
+    {"name":"IN","at":[9,4]},
+    {"name":"C2N","at":[52,14]},
+    {"name":"C1N","at":[32,18]}
+  ],
+  "probes": [
+    {"label":"IN","kind":"v","at":[9,4]},
+    {"label":"C1N","kind":"v","at":[32,18]},
+    {"label":"C2N","kind":"v","at":[52,14]},
+    {"label":"OUT","kind":"v","at":[77,16]}
+  ],
+  "graphics": [
+    {"kind":"text","at":[2,-20],"text":"WHAT IT DOES: the Interfax Harmonic Percolator fuzz, drawn with the stock values the\nOverbrew plugin documents. Two transistors, one germanium and one silicon, and a clipper\nthat is harder on one side than the other.\n\nHOW IT WORKS: Q1 (germanium PNP) and Q2 (silicon NPN) share their emitters, so the same\ncurrent runs from 9 V through R4, Q2, Q1 and R2 to ground. C3 holds the shared emitters\nstill for audio, so each transistor is a common-emitter amplifier with a resistor from\ncollector to base (R1, R3), and C4 links the two. Q1 sits close to saturation, at 1.37 V\non its collector. D3 clamps OUTN at about -0.26 V, while D2 has R5 in series and only\nsoftens the positive side.\n\nWATCH: with a 0.2 V input, OUT goes from -82 mV to +135 mV with BALANCE at three\nquarters: the two halves of the wave are not the same size, which is what makes the even\nharmonics.\n\nTRY: turn HARMONICS to full. C2N then swings from 1.95 V to 3.48 V and OUT gets squarer.\nExport the circuit to Faust (dk method): HARMONICS and BALANCE become live sliders, and\nthe germanium transistor keeps its full model.","explain":true}
+  ]
+}

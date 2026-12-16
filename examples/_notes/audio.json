@@ -916,5 +916,35 @@
    "wrap": 28,
    "text": "S2U drives the subwoofer amplifier."
   }
+ ],
+ "rat-distortion-lm308-diode-clipper": [
+  {
+   "at": [
+    2,
+    -20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: the Pro Co RAT guitar distortion, drawn with the values the Rodentia plugin documents. It boosts the guitar up to about 2100 times, flattens it with two diodes and lets the FILTER pot take the edge off.\n\nHOW IT WORKS: U1 is a non-inverting amplifier. Its gain is 1 + DIST / (47 Ω + 2.2 µF) above 1.5 kHz and 1 + DIST / (560 Ω + 4.7 µF) above 60 Hz, so it amplifies the middle of the guitar range most. At this gain U1 runs into its rails, and its 1 MHz gain-bandwidth limits the top end. C7 and R5 feed the op-amp output to D1 and D2, which hold CLIP within about 0.6 V either way. FILTER and C8 make a low-pass from 32 kHz down to 475 Hz, and the JFET Q1 buffers it into the VOLUME pot.\n\nWATCH: with a 0.1 V input, OA swings between its rails, 1.63 V and 7.37 V, CLIP is a squared wave of ±0.62 V and OUT is ±56 mV with VOLUME at half travel.\n\nTRY: set DIST to 0. The gain falls to about 2, OA moves only ±0.1 V around 4.5 V and the diodes stop conducting. Export the circuit to Faust (dk method, op-amps at their rails): DIST, FILTER and VOLUME become live sliders."
+  }
+ ],
+ "bad-monkey-overdrive-jfet-gyrator-eq": [
+  {
+   "at": [
+    2,
+    -26
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: the DigiTech Bad Monkey overdrive, drawn with the values the Cheeky Ape plugin documents. A Tube Screamer style clipper, then a treble control and a bass control built around op-amps, then two outputs: AMP, and MIXER, which adds a speaker-like low-pass.\n\nHOW IT WORKS: Q1 is a JFET follower that loads the guitar lightly. U1 amplifies by 1 + (10 kΩ + GAIN) / 1 kΩ, but D1 and D2 across its feedback hold the extra swing to about 0.5 V, added to the clean signal. HIGH sits between the two inputs of U2 with 47 nF and 1 kΩ on its wiper, a treble cut or boost. LOW does the same around U3 with Q2, a one-transistor gyrator that acts like an inductor and resonates near 107 Hz. LEVEL and the follower Q3 drive AMP. U4 and U5 with their resistors and capacitors make the fourth-order low-pass of MIXER.\n\nWATCH: with a 0.1 V input, O1 swings from 3.94 V to 4.97 V around the 4.45 V reference, and AMP is ±40 mV at the default LEVEL.\n\nTRY: set GAIN to 0. U1 still amplifies 11 times, so the diodes still clip and O1 only narrows to 4.01 V to 4.90 V. Export the circuit to Faust (dk method, op-amps at their rails): GAIN, HIGH, LOW and LEVEL become live sliders."
+  }
+ ],
+ "harmonic-percolator-germanium-silicon-fuzz": [
+  {
+   "at": [
+    2,
+    -20
+   ],
+   "wrap": 88,
+   "text": "WHAT IT DOES: the Interfax Harmonic Percolator fuzz, drawn with the stock values the Overbrew plugin documents. Two transistors, one germanium and one silicon, and a clipper that is harder on one side than the other.\n\nHOW IT WORKS: Q1 (germanium PNP) and Q2 (silicon NPN) share their emitters, so the same current runs from 9 V through R4, Q2, Q1 and R2 to ground. C3 holds the shared emitters still for audio, so each transistor is a common-emitter amplifier with a resistor from collector to base (R1, R3), and C4 links the two. Q1 sits close to saturation, at 1.37 V on its collector. D3 clamps OUTN at about -0.26 V, while D2 has R5 in series and only softens the positive side.\n\nWATCH: with a 0.2 V input, OUT goes from -82 mV to +135 mV with BALANCE at three quarters: the two halves of the wave are not the same size, which is what makes the even harmonics.\n\nTRY: turn HARMONICS to full. C2N then swings from 1.95 V to 3.48 V and OUT gets squarer. Export the circuit to Faust (dk method): HARMONICS and BALANCE become live sliders, and the germanium transistor keeps its full model."
+  }
  ]
 }

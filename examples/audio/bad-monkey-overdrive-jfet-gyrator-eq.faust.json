@@ -1,0 +1,1 @@
+{"method": "dk", "opamps": "rails", "output": ["AMP", "MIXER"], "note": "the op-amps clip at their rails; AMP and MIXER are the two outputs"}
