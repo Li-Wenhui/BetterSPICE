@@ -1480,14 +1480,14 @@ impl Bjt {
         if md.nkf.is_some() {
             ignored.push("NKF");
         }
-        if md.bias_dependent_rb() || md.irb != 0.0 {
-            ignored.push("RBM/IRB");
-        }
         if md.rco.is_some() {
             ignored.push("RCO");
         }
         if md.iss.is_some() {
             ignored.push("ISS");
+        }
+        if t.tsubcap != 0.0 {
+            ignored.push("CJS");
         }
         let inv = |g: f64| if g > 0.0 { 1.0 / (g * m) } else { 0.0 };
         super::BjtDk {
@@ -1512,6 +1512,19 @@ impl Bjt {
             rb: t.trb / m,
             rc: inv(t.gcol),
             re: inv(t.gemit),
+            // RB with RBM away from it, at the device temperature; with RB = 0 the engine has no base' node
+            rb_var: md.bias_dependent_rb() && t.trb != t.trbm,
+            rbm: t.trbm / m,
+            // ib / IRB of one device is the whole base current over m IRB
+            irb: t.tirb * m,
+            tf: t.ttf,
+            xtf: md.xtf,
+            ovtf: t.ovtf,
+            itf: t.titf * m,
+            tr: t.ttr,
+            be: super::DepQ { cz: t.tbecap * m, pb: t.tbepot, m: t.tmje, fcv: t.tdepcap, f1: t.tf1, f2: t.tf2, f3: t.tf3 },
+            bc: super::DepQ { cz: t.tbccap * md.xcjc * m, pb: t.tbcpot, m: t.tmjc, fcv: t.tf4, f1: t.tf5, f2: t.tf6, f3: t.tf7 },
+            bx: super::DepQ { cz: t.tbccap * (1.0 - md.xcjc) * m, pb: t.tbcpot, m: t.tmjc, fcv: t.tf4, f1: t.tf5, f2: t.tf6, f3: t.tf7 },
             ignored,
         }
     }
@@ -1520,5 +1533,13 @@ impl Bjt {
     pub fn dk_caps(&self, vbe: f64, vbc: f64) -> (f64, f64) {
         let o = self.md.eval(&self.t, vbe, vbc, vbc, vbc, 0.0, 1e-12);
         (o.capbe * self.md.mult, (o.capbc + o.capbx) * self.md.mult)
+    }
+    /// The charges bjtload.c stores at the junction voltages `vbe`, `vbc` and `vbx` (outer base to inner collector)
+    /// in the npn sense, times the multiplier: qbe, qbc, qbx, and qbe's slope in vbc (its transcapacitance, through
+    /// VTF and qb). The test of the Faust export's charges compares with them.
+    pub fn dk_charges(&self, vbe: f64, vbc: f64, vbx: f64) -> [f64; 4] {
+        let o = self.md.eval(&self.t, vbe, vbc, vbc, vbx, 0.0, 1e-12);
+        let m = self.md.mult;
+        [o.qbe * m, o.qbc * m, o.qbx * m, o.geqcb * m]
     }
 }

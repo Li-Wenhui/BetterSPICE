@@ -85,6 +85,146 @@ const RC: &str = r#"{"bsc":1,"name":"RC low-pass","parts":[
     "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[10,0]}],
     "probes":[{"label":"IN","kind":"v","at":[0,0]},{"label":"OUT","kind":"v","at":[10,0]}]}"#;
 
+/// The input stage of the Maestro FZ-1 fuzz (US patent 3,213,181, after github.com/grwhitehead/us3213181): a germanium
+/// 2N270 (Gert Willmann's model) as an emitter follower fed through 100k and 10n, its base held by 1M. Its
+/// base-collector junction sits at -0.136 V, about -5 Vt, where the engine (as ngspice's bjtload.c) takes the reverse
+/// cubic instead of the exponential; with IS = 24 uA the two differ by a tenth of a uA, 4 % of the base current.
+const GE_FOLLOWER: &str = r#"{"bsc":1,"name":"germanium emitter follower","parts":[
+    {"id":"VIN","type":"vsin","pins":[[0,0],[0,4]],"p":{"amp":0.14,"freq":440}},{"id":"G1","type":"gnd","pins":[[0,4]]},
+    {"id":"R14","type":"res","pins":[[0,0],[10,0]],"p":{"r":100000}},
+    {"id":"C15","type":"cap","pins":[[10,0],[20,0]],"p":{"c":1e-8}},
+    {"id":"R20","type":"res","pins":[[20,0],[20,4]],"p":{"r":1000000}},{"id":"G2","type":"gnd","pins":[[20,4]]},
+    {"id":"Q16","type":"pnp","pins":[[30,-10],[20,0],[30,0]],"p":{"is":2.43e-5,"bf":172,"nf":1.055,"vaf":25,"ikf":0.143,
+        "ise":2.57e-6,"ne":1.99,"br":17.2,"nr":1.055,"var":25,"ikr":0.143,"isc":8.35e-6,"nc":1.7,"rc":0.843,"re":0.172,
+        "rb":308,"cje":1.1e-10,"vje":0.3,"mje":0.5,"cjc":1.83e-10,"vjc":0.3,"mjc":0.5,"tf":1.56e-7,"tr":1.56e-6,
+        "eg":0.67,"xti":9.32,"xtb":1.5,"fc":0.5,"tnom":25}},
+    {"id":"R19","type":"res","pins":[[30,0],[30,4]],"p":{"r":10000}},{"id":"G3","type":"gnd","pins":[[30,4]]},
+    {"id":"VB","type":"vdc","pins":[[40,4],[30,-10]],"p":{"v":3.1}},{"id":"G4","type":"gnd","pins":[[40,4]]}],
+    "wires":[],"labels":[{"name":"IN","at":[0,0]},{"name":"OUT","at":[30,0]}],
+    "probes":[{"label":"OUT","kind":"v","at":[30,0]}]}"#;
+
+/// A BJT port takes the reverse cubic below -3 Vt as the engine does: the germanium follower, whose base current is
+/// mostly that region's leakage, follows the transient analysis. With the exponential there it was 3.9e-2 off, and
+/// with the cubic but its capacitances fixed at the operating point 2.8e-3 (the base-collector one, 0.18 nF at
+/// zero bias, is in the 100k source's path).
+#[test]
+fn a_germanium_bjt_in_reverse_bias_follows_the_transient() {
+    let c = bs_engine::load(GE_FOLLOWER).unwrap();
+    let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], ..Default::default() }).unwrap().dk.unwrap();
+    let r = against_tran(&c, &m, 0, 0.03).unwrap();
+    assert!(r[0].1 < TOL_GE, "{r:?}");
+}
+const TOL_GE: f64 = 1e-3;
+
+/// The whole Maestro FZ-1 fuzz (after github.com/grwhitehead/us3213181, MIT, `ngspice/fuzztone.mod`, Attack and
+/// Volume at 0.99): the follower above, then two common-emitter stages, three 2N270s in all. With `rbm_irb`, the
+/// model card's RBM = 26.8 and IRB = 0.686 mA: the base resistance falls from 308 ohms as the base current grows. With
+/// `caps` Some(XCJC), its capacitances: CJE, CJC (the part XCJC of it at the inner base; the model card's is 1) and the
+/// transit times TF = 0.156 us and TR = 1.56 us; with None, none.
+fn fz1(rbm_irb: bool, caps: Option<f64>) -> String {
+    let rb = if rbm_irb { r#""rb":308,"rbm":26.8,"irb":6.86e-4"# } else { r#""rb":308"# };
+    let caps = match caps {
+        Some(xcjc) => format!(r#","cje":1.1e-10,"vje":0.3,"mje":0.5,"cjc":1.83e-10,"vjc":0.3,"mjc":0.5,"xcjc":{xcjc},"tf":1.56e-7,"tr":1.56e-6"#),
+        None => String::new(),
+    };
+    let model = format!(
+        r#""is":2.43e-5,"bf":172,"nf":1.055,"vaf":25,"ikf":0.143,"ise":2.57e-6,"ne":1.99,"br":17.2,"nr":1.055,"var":25,
+        "ikr":0.143,"isc":8.35e-6,"nc":1.7,"rc":0.843,"re":0.172,{rb},"eg":0.67,"xti":9.32,"xtb":1.5,"fc":0.5,"tnom":25{caps}"#
+    );
+    // nets: in [0,0], 1 [10,0], 2 [20,0], 3 [30,0], 4 (the -3.1 V rail) [30,-10], 5 [40,0], 6 [50,0], 7 [60,0],
+    // 8 [70,0], 9 [80,0], 10 [90,0], out [100,0], ground [0,4]
+    format!(
+        r#"{{"bsc":1,"name":"Maestro FZ-1 fuzz","parts":[
+    {{"id":"VIN","type":"vsin","pins":[[0,0],[0,4]],"p":{{"amp":0.14,"freq":440}}}},{{"id":"G1","type":"gnd","pins":[[0,4]]}},
+    {{"id":"R14","type":"res","pins":[[0,0],[10,0]],"p":{{"r":100000}}}},
+    {{"id":"C15","type":"cap","pins":[[10,0],[20,0]],"p":{{"c":1e-8}}}},
+    {{"id":"R20","type":"res","pins":[[20,0],[0,4]],"p":{{"r":1000000}}}},
+    {{"id":"Q16","type":"pnp","pins":[[30,-10],[20,0],[30,0]],"p":{{{model}}}}},
+    {{"id":"R19","type":"res","pins":[[30,0],[0,4]],"p":{{"r":10000}}}},
+    {{"id":"C24","type":"cap","pins":[[30,0],[40,0]],"p":{{"c":2e-5}}}},
+    {{"id":"R261","type":"res","pins":[[30,-10],[40,0]],"p":{{"r":470000}}}},
+    {{"id":"R29","type":"res","pins":[[40,0],[50,0]],"p":{{"r":2200}}}},
+    {{"id":"R30","type":"res","pins":[[50,0],[0,4]],"p":{{"r":22000}}}},
+    {{"id":"R12","type":"res","pins":[[50,0],[0,4]],"p":{{"r":49500}}}},
+    {{"id":"Q25","type":"pnp","pins":[[60,0],[40,0],[0,4]],"p":{{{model}}}}},
+    {{"id":"R26","type":"res","pins":[[30,-10],[60,0]],"p":{{"r":1500}}}},
+    {{"id":"C31","type":"cap","pins":[[60,0],[70,0]],"p":{{"c":2e-5}}}},
+    {{"id":"R33","type":"res","pins":[[70,0],[0,4]],"p":{{"r":10000}}}},
+    {{"id":"Q32","type":"pnp","pins":[[80,0],[70,0],[0,4]],"p":{{{model}}}}},
+    {{"id":"R35","type":"res","pins":[[30,-10],[80,0]],"p":{{"r":10000}}}},
+    {{"id":"C37","type":"cap","pins":[[80,0],[90,0]],"p":{{"c":3.3e-9}}}},
+    {{"id":"R38","type":"res","pins":[[90,0],[0,4]],"p":{{"r":56000}}}},
+    {{"id":"R11A","type":"res","pins":[[90,0],[100,0]],"p":{{"r":5000}}}},
+    {{"id":"R11B","type":"res","pins":[[100,0],[0,4]],"p":{{"r":495000}}}},
+    {{"id":"VBATT","type":"vdc","pins":[[0,4],[30,-10]],"p":{{"v":3.1}}}}],
+    "wires":[],"labels":[{{"name":"IN","at":[0,0]}},{{"name":"OUT","at":[100,0]}}],
+    "probes":[{{"label":"OUT","kind":"v","at":[100,0]}}]}}"#
+    )
+}
+
+/// A BJT port's base resistance follows the bias as the engine's does (RBM, IRB): the FZ-1, whose second and third
+/// stages drive their germanium transistors hard, follows the transient analysis as closely with the model card's
+/// RBM and IRB as without them. With RB fixed it was 2.40e-2 off with them, 6.25e-3 without.
+#[test]
+fn a_bias_dependent_base_resistance_follows_the_transient() {
+    for rbm_irb in [true, false] {
+        let c = bs_engine::load(&fz1(rbm_irb, None)).unwrap();
+        let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], ..Default::default() }).unwrap().dk.unwrap();
+        assert!(m.ignored.iter().all(|s| !s.contains("RBM")), "{:?}", m.ignored);
+        // a third port quantity per transistor only where the base resistance depends on the bias
+        assert_eq!((m.nv, m.nq), (6, if rbm_irb { 9 } else { 6 }));
+        let r = against_tran(&c, &m, 0, 0.03).unwrap();
+        assert!(r[0].1 < TOL_FZ1, "rbm_irb {rbm_irb}: {r:?}");
+    }
+}
+const TOL_FZ1: f64 = 8e-3;
+
+/// The junction charges follow the bias as the engine's do: the whole FZ-1, whose 2N270s store charge for TR = 1.56 us
+/// when they saturate, follows the transient analysis once the steps are short enough for it (2 times oversampled).
+/// With the capacitances fixed at the operating point it stayed 2.0e-2 off at 2 and at 4 times.
+#[test]
+fn junction_charges_that_follow_the_bias_follow_the_transient() {
+    let c = bs_engine::load(&fz1(true, Some(1.0))).unwrap();
+    let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], oversample: 2, ..Default::default() }).unwrap().dk.unwrap();
+    assert!(m.fixed_caps.is_empty(), "{:?}", m.fixed_caps);
+    // per transistor: the two currents, the two charges and the base resistance's voltage, a state per charge, and
+    // the base resistance's current as a third port voltage, since rbb carries the charges' currents
+    assert_eq!((m.nv, m.nq), (9, 15));
+    let r = against_tran(&c, &m, 0, 0.03).unwrap();
+    assert!(r[0].1 < TOL_FZ1_CHARGES, "{r:?}");
+}
+const TOL_FZ1_CHARGES: f64 = 5e-3;
+
+/// Where the steps no longer count (8 times oversampled), what is left against the transient analysis is the model:
+/// the FZ-1 with RBM and IRB and the outer part (1 - XCJC) of CJC at the outer base, whose base resistance carries the
+/// charges' currents too. It is 3.48e-4 off; with rbb carrying the DC base current only and the outer part of CJC at
+/// the inner base it was 4.10e-4 (4.0e-4 with XCJC = 1, 4.26e-4 without RBM and IRB).
+#[test]
+fn the_base_resistance_carries_the_charges_currents_and_the_outer_cjc_sits_at_the_outer_base() {
+    let c = bs_engine::load(&fz1(true, Some(0.5))).unwrap();
+    let m = to_faust(&c, &FaustOpts { method: Method::Dk, srs: vec![48_000.0], oversample: 8, ..Default::default() }).unwrap().dk.unwrap();
+    // per transistor: the two currents, three charges and the base resistance's voltage
+    assert_eq!((m.nv, m.nq), (9, 18));
+    let r = against_tran(&c, &m, 0, 0.03).unwrap();
+    assert!(r[0].1 < TOL_FZ1_MODEL, "{r:?}");
+}
+const TOL_FZ1_MODEL: f64 = 3.8e-4;
+
+/// The FZ-1's program, with its junction charges (the outer part of CJC too) and bias-dependent base resistances (`tan`
+/// in `fq` and `fj`, the base resistance's current as a port voltage), against the model run in Rust.
+#[test]
+fn the_program_with_charges_and_a_bias_dependent_base_resistance_computes_what_the_model_computes() {
+    let _probe = require_faustprobe!();
+    let dir = std::env::temp_dir().join(format!("bs-faust-rbb-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let c = bs_engine::load(&fz1(true, Some(0.5))).unwrap();
+    for (what, rel) in faust_against_rust_of(&dir, "fz1", &c, &FaustOpts { method: Method::Dk, ..Default::default() }, &[], 0.01) {
+        eprintln!("{what}: faust vs rust {rel:.2e}");
+        assert!(rel < 1e-9, "{what}: the program differs from the model by {rel:.2e}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A linear circuit in DK form is the trapezoidal rule: an RC low-pass is the bilinear transform of 1 / (1 + sRC).
 #[test]
 fn an_rc_low_pass_in_dk_form_is_its_bilinear_transform() {

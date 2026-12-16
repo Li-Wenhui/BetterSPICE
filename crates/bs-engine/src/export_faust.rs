@@ -722,7 +722,8 @@ fn to_faust_dk(c: &Circuit, o: &FaustOpts, inputs: &[String], outputs: &[String]
     let mut srs: Vec<f64> = srs.iter().map(|s| s * os as f64).collect();
     srs.sort_by(f64::total_cmp);
     srs.dedup();
-    let mut m = dk::build(c, inputs, outputs, &srs, o.iters.max(1), live, o.opamp_rails)?;
+    // the table and omega solvers take one port quantity: there the junction capacitances stay at their operating point
+    let mut m = dk::build(c, inputs, outputs, &srs, o.iters.max(1), live, o.opamp_rails, o.solver != PortSolver::Newton)?;
     m.os = os;
     match o.solver {
         PortSolver::Newton => {}

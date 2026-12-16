@@ -974,6 +974,9 @@ impl Diode {
             bv: t.tbv,
             vtebrk: md.nbv.unwrap_or(md.n) * t.vt,
             rs: if t.gspr > 0.0 { 1.0 / t.gspr } else { 0.0 },
+            tt: if md.has_charge() { t.ttt } else { 0.0 },
+            dep: super::DepQ { cz: if md.has_charge() { t.tjctcap } else { 0.0 }, pb: t.tjctpot, m: t.tgrad, fcv: t.tdepcap, f1: t.tf1, f2: t.tf2, f3: t.tf3 },
+            depsw: super::DepQ { cz: if md.has_charge() { t.tjctswcap } else { 0.0 }, pb: t.tjctswpot, m: md.mjsw, fcv: t.tdepswcap, f1: t.tf1sw, f2: t.tf2sw, f3: t.tf3sw },
             ignored,
         }
     }
