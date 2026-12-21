@@ -2,13 +2,6 @@
 import type { Pen } from './pen';
 import { grad, type SymDef, type SymState } from './types';
 
-function zigzag(pen: Pen, x0: number, x1: number, amp = 6) {
-  const n = 8, w = (x1 - x0) / n;
-  pen.M(x0, 0);
-  for (let k = 1; k < n; k++) pen.L(x0 + k * w, k % 2 ? -amp : amp);
-  pen.L(x1, 0);
-}
-
 /** The mark of an open fuse / breaker / PPTC (s.pop, editor/fuseState.ts): the body outlined in the accent colour
  *  (dashed when only a Simulate run saw it blow) and a burst of sparks for the short flash after it went. The word
  *  (BLOWN / TRIPPED / OPEN) goes under the part's value, where it always reads upright. `hw` / `hh`: the body's half
@@ -29,7 +22,7 @@ export function popMark(pen: Pen, pop: NonNullable<SymState['pop']>, hw: number,
 export const passive: Record<string, SymDef> = {
   res: {
     body: 32, half: 10,
-    draw(pen) { pen.begin(); zigzag(pen, -16, 16); pen.stroke(grad(0, 1, -16, 0, 16, 0)); },
+    draw(pen) { pen.begin(); pen.rect(-16, -5, 32, 10); pen.stroke(grad(0, 1, -16, 0, 16, 0)); },
   },
   cap: {
     body: 8, half: 13,
@@ -98,13 +91,13 @@ export const passive: Record<string, SymDef> = {
     leads: s => [{ pin: 0, pts: [s.pins[0], [-16, 0]] }, { pin: 1, pts: [s.pins[1], [16, 0]] }, { pin: 2, pts: [s.pins[2], [0, -12]] }],
     bbox: () => [-18, -14, 18, 8],
     draw(pen, s) {
-      pen.begin(); zigzag(pen, -16, 16); pen.stroke(grad(0, 1, -16, 0, 16, 0));
-      if (s.variant === 'trimmer') { pen.begin(); pen.M(-5, -9); pen.L(5, -9); pen.stroke(2, 2); }
+      pen.begin(); pen.rect(-16, -5, 32, 10); pen.stroke(grad(0, 1, -16, 0, 16, 0));
+      if (s.variant === 'trimmer') { pen.begin(); pen.M(-5, -10); pen.L(5, -10); pen.stroke(2, 2); }
       else {
         // the wiper sits where the position puts it on the track (A = left end, B = right end)
         const wx = -14 + 28 * Math.min(1, Math.max(0, Number(s.p?.pos ?? 0.5)));
         pen.begin(); pen.M(0, -12); pen.L(wx, -12); pen.stroke(2);
-        pen.begin(); pen.M(wx - 4, -12); pen.L(wx, -6); pen.L(wx + 4, -12); pen.Z(); pen.fill(2);
+        pen.begin(); pen.M(wx - 4, -12); pen.L(wx, -5); pen.L(wx + 4, -12); pen.Z(); pen.fill(2);
       }
       if (s.variant === 'rheostat') { pen.begin(); pen.M(0, -12); pen.L(16, -12); pen.L(16, 0); pen.stroke('body', 1.2, [3, 2]); }
     },

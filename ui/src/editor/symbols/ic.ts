@@ -134,8 +134,8 @@ function seg7x4Glass(pen: Pen, L: IcLayout, s: SymState) {
   }
 }
 
-/** The internal resistors of a passive network (spec.res): a zigzag between the lead ends of a left and a right pin on the same
- *  row (the layout puts partners on one row), clear of the pin names. Returns the rows (y, local px) it drew on. */
+/** The internal resistors of a passive network (spec.res): an IEC rectangle between the lead ends of a left and a right pin on
+ *  the same row (the layout puts partners on one row), clear of the pin names. Returns the rows (y, local px) it drew on. */
 export function resRows(L: IcLayout): { y: number; x0: number; x1: number }[] {
   const res = L.spec.res;
   if (!res?.length) return [];
@@ -156,10 +156,8 @@ export function resRows(L: IcLayout): { y: number; x0: number; x1: number }[] {
 
 function drawRes(pen: Pen, rows: { y: number; x0: number; x1: number }[]) {
   for (const { y, x0, x1 } of rows) {
-    const n = 6, step = (x1 - x0) / (n + 1), amp = 5;
-    pen.begin(); pen.M(x0, y); pen.L(x0 + step / 2, y);
-    for (let k = 0; k < n; k++) pen.L(x0 + step * (k + 1), y + (k % 2 ? amp : -amp));
-    pen.L(x1 - step / 2, y); pen.L(x1, y);
+    const bx0 = x0 + (x1 - x0) / 14, bx1 = x1 - (x1 - x0) / 14;
+    pen.begin(); pen.M(x0, y); pen.L(bx0, y); pen.rect(bx0, y - 4, bx1 - bx0, 8); pen.M(bx1, y); pen.L(x1, y);
     pen.stroke('body', 1.4);
   }
 }

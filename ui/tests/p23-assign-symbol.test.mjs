@@ -90,7 +90,7 @@ test('a generated box draws the internal resistors of a passive network, each le
   const rows = IC.resRows(lay);
   assert.equal(rows.length, 4, 'four resistors drawn');
   assert.deepEqual(rows.map(r => r.y).sort((a, b) => a - b), [-60, -20, 20, 60]);
-  assert.ok(rows.every(r => r.x1 - r.x0 >= 24), 'room for the zigzag between the pin names');
+  assert.ok(rows.every(r => r.x1 - r.x0 >= 24), 'room for the resistor body between the pin names');
   // without `res` nothing changes: the same pin points as before
   const plain = L.icLayout(Cat.CATALOG.subckt.ic(undefined, { ...Cat.CATALOG.subckt.params, pinout: PINOUT, title: 'LT5400-2' }));
   assert.deepEqual(plain.pins.slice(0, 4), lay.pins.slice(0, 4));

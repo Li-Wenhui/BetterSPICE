@@ -234,7 +234,7 @@ ${fig('unverified-tags', 'Library rows with the amber Unverified tag, the Correc
 ${tbl(['Item', 'Meaning'], [
   ['Header', 'The sub-group\'s name, the key that places its part where there\'s one, and how many symbols and models it holds.'],
   ['Level badge', 'Shown only when a group isn\'t exact, so no badge means the device equations are exact (checked against ngspice). <b>Behavioural</b>: a fitted behavioural model. <b>Pass-through</b>: the vendor model runs as it is. <b>Placeholder</b>: drawn and exported, not simulated yet. The tooltip of a badge has this legend.'],
-  ['Symbols zone', 'Tiles with each symbol style, for example a resistor as a box or a zigzag. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it\'s drawn and exported but left out of the simulation. <b>planned</b> means it\'s not in the editor yet.'],
+  ['Symbols zone', 'Tiles with each symbol style, for example a resistor as a box or an inductor as coils. Click one to place it. <b>symbol only</b> means the engine has no model for it, so it\'s drawn and exported but left out of the simulation. <b>planned</b> means it\'s not in the editor yet.'],
   ['Models zone', 'The group\'s top three vendor models, and <b>Show all</b> for the full list. <b>← back</b> returns to the tree.'],
 ])}
 <h3>Every model once, and Show all</h3>
