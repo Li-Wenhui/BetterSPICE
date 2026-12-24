@@ -7420,7 +7420,7 @@
  "One string. Sharing applies from two strings in parallel.": "Ein Strang. Aufteilung gilt ab zwei parallelen Strängen.",
  "One transient uses one core, because each time step needs the one before it.": "Eine Transiente nutzt einen Kern, weil jeder Zeitschritt den vorherigen braucht.",
  "One via,": "Ein Via,",
- "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Eine Spannungsskala von 1 mV bis 1 kV: blassgelb bis grün bei 48 V, blau ab 50 V, rot bis violett für negativ. Stromfluss-Punkte wachsen mit dem Strom zu Strichen. Ansicht > Live-Look schaltet jederzeit zurück auf Klassisch.",
+ "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Eine Spannungsskala von 1 mV bis 1 kV: rot bis violett für positiv, blassgelb über grün bis blau für negativ. Stromfluss-Punkte wachsen mit dem Strom zu Strichen. Ansicht > Live-Look schaltet jederzeit zurück auf Klassisch.",
  "one winding of 8 + 16 turns (autotransformer connection)": "eine Wicklung aus 8 + 16 Windungen (Spartransformator-Schaltung)",
  "only": "nur",
  "Only a two-pin part can be bypassed as a short": "Nur ein Bauteil mit zwei Pins kann als Kurzschluss überbrückt werden",

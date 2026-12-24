@@ -8099,7 +8099,7 @@
  "Eight new microcontroller examples": "八个新的单片机示例",
  "A DAC sine, a servo, a stepper, a thermostat, a button state machine, SPI to a 7-segment, UART commands and a touch pad, in Digital control.": "DAC 正弦、舵机、步进电机、温控器、按钮状态机、SPI 驱动 7 段数码管、UART 命令和触摸板，都在数字控制中。",
  "A new live look": "全新实时外观",
- "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "一个电压色标，从 1 mV 到 1 kV：淡黄到绿色在 48 V，超过 50 V 为蓝色，负值为红色到紫色。电流圆点随电流增大变成短线。视图 > 实时外观 可随时切回经典。",
+ "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "一个电压色标，从 1 mV 到 1 kV：正值从红色到紫色，负值从淡黄经绿色到蓝色。电流圆点随电流增大变成短线。视图 > 实时外观 可随时切回经典。",
  "The library, redesigned": "重新设计的库",
  "Every group is one block with its symbols and its vendor models apart. Each model shows once, and Show all models opens the whole group with search.": "每个组是一个区块，其符号和厂商模型分开。每个模型只显示一次，“显示所有模型”打开整个组并带搜索。",
  "A better Inspector": "更好的检查器",

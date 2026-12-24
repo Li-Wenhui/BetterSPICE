@@ -7420,7 +7420,7 @@
  "One string. Sharing applies from two strings in parallel.": "One string. Sharing applies from two strings in parallel.",
  "One transient uses one core, because each time step needs the one before it.": "One transient uses one core, because each time step needs the one before it.",
  "One via,": "One via,",
- "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.",
+ "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.",
  "one winding of 8 + 16 turns (autotransformer connection)": "one winding of 8 + 16 turns (autotransformer connection)",
  "only": "only",
  "Only a two-pin part can be bypassed as a short": "Only a two-pin part can be bypassed as a short",

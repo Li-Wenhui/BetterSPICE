@@ -5,11 +5,12 @@
 export type LiveLook = 'classic' | 'new';
 
 /* ------------------------------------------------------------ voltage colours ("round four" scale)
- * A port of the reference generator (design-previews/voltage-scale): one continuous path per sign in OKLCH,
- * lightness falls with |V| so a lighter wire always means a smaller voltage. Positive: pale yellow at 1 mV, lime,
- * the app green #22C55E exactly at 48 V, teal, the blue #3B82F6 at 100 V, deeper blue to 1 kV. Negative: pale rose,
- * the red #EF4444 at -48 V, crimson, purple at -100 V, deeper to -1 kV. Out of gamut lowers chroma only. The light
- * theme squeezes lightness into a darker range and darkens further until each colour has 3:1 on #FAFAFA. */
+ * A port of the reference generator (design-previews/voltage-scale), with the signs of the two paths swapped:
+ * one continuous path per sign in OKLCH, lightness falls with |V| so a lighter wire always means a smaller voltage.
+ * Positive: pale rose at 1 mV, the red #EF4444 at +48 V, crimson, purple at +100 V, deeper purple to +1 kV.
+ * Negative: pale yellow at 1 mV, lime, the app green #22C55E exactly at -48 V, teal, the blue #3B82F6 at -100 V,
+ * deeper blue to -1 kV. Out of gamut lowers chroma only. The light theme squeezes lightness into a darker range
+ * and darkens further until each colour has 3:1 on #FAFAFA. */
 
 const hx = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const lin = (c: number) => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -52,10 +53,10 @@ const GREEN = oklch('#22C55E'), YELLOW = oklch('#FFE14D'), BLUE = oklch('#3B82F6
 const lg = Math.log10;
 type Knot = [number, number, number, number]; // log10|V|, L, C, hue
 /** the reference paths, copied from the generator */
-export const POS: Knot[] = [[lg(1e-3), 0.92, 0.165, YELLOW[2]], [lg(1), 0.80, 0.19, 125], [lg(48), GREEN[0], GREEN[1], GREEN[2]],
-  [lg(70), 0.665, 0.15, 205], [lg(100), BLUE[0], BLUE[1], BLUE[2]], [lg(1000), 0.47, 0.20, 266]];
-export const NEG: Knot[] = [[lg(1e-3), 0.91, 0.085, 12], [lg(1), 0.76, 0.17, 20], [lg(48), RED[0], RED[1], RED[2]],
+export const POS: Knot[] = [[lg(1e-3), 0.91, 0.085, 12], [lg(1), 0.76, 0.17, 20], [lg(48), RED[0], RED[1], RED[2]],
   [lg(70), 0.585, 0.24, 0], [lg(100), 0.55, 0.25, 322 - 360], [lg(1000), 0.44, 0.20, 315 - 360]];
+export const NEG: Knot[] = [[lg(1e-3), 0.92, 0.165, YELLOW[2]], [lg(1), 0.80, 0.19, 125], [lg(48), GREEN[0], GREEN[1], GREEN[2]],
+  [lg(70), 0.665, 0.15, 205], [lg(100), BLUE[0], BLUE[1], BLUE[2]], [lg(1000), 0.47, 0.20, 266]];
 function interp(path: Knot[], k: number, x: number): number {
   if (x <= path[0][0]) return path[0][k];
   for (let i = 0; i + 1 < path.length; i++) {

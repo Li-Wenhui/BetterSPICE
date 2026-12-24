@@ -366,9 +366,10 @@ An agent's run on an empty circuit gets the same answer instead of a missing-gro
   the current dots and wire colours draw on the graphics card where it can, with the processor as the fallback.
 - **Live look** (**View > Live look**): **New** or **Classic**. New is the default (from 0.4.1 also on a copy that
   was updated), and the look you pick here is kept. In **New**, wire colour is one absolute scale, so the same
-  voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale yellow
-  at 1 mV through lime to green at 48 V, then to blue at 100 V and deeper to 1 kV, so anything past the 50 V safety mark
-  stands out. Negative goes from pale rose to red at -48 V, then crimson and purple at -100 V. Current dots show the
+  voltage always has the same colour and a lighter wire always means a smaller voltage. Positive goes from pale rose
+  at 1 mV through red at 48 V, then crimson and purple at 100 V to deeper purple at 1 kV. Negative goes from pale yellow
+  at 1 mV through lime to green at -48 V, then to blue at -100 V and deeper to -1 kV, so anything past the -50 V safety
+  mark stands out. Current dots show the
   amount by size and brightness: a small faint dot at 1 µA up to a long bright dash at 20 A, always 28 pixels apart.
   Speed stays nearly even up to about 1 A and only gets clearly faster for large currents, and a dot never jumps so far
   in one frame that it seems to run backwards. **Classic** is the look of 0.3.x: colours stretched to the circuit's

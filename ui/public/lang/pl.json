@@ -7359,7 +7359,7 @@
   "One string. Sharing applies from two strings in parallel.": "Jeden łańcuch. Podział prądu dotyczy co najmniej dwóch łańcuchów połączonych równolegle.",
   "One transient uses one core, because each time step needs the one before it.": "Jedna analiza czasowa wykorzystuje jeden rdzeń, ponieważ każdy krok czasowy zależy od poprzedniego.",
   "One via,": "Jedna przelotka,",
-  "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Jedna skala napięć od 1 mV do 1 kV: od jasnożółtego do zielonego przy 48 V, niebieski powyżej 50 V, od czerwonego do fioletowego dla ujemnych. Punkty prądowe wydłużają się w kreski wraz ze wzrostem prądu. Widok > Wygląd na żywo pozwala w dowolnej chwili wrócić do stylu klasycznego.",
+  "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Jedna skala napięć od 1 mV do 1 kV: dla dodatnich od czerwieni do fioletu, dla ujemnych od jasnożółtego przez zieleń do niebieskiego. Punkty prądowe wydłużają się w kreski wraz ze wzrostem prądu. Widok > Wygląd na żywo pozwala w dowolnej chwili wrócić do stylu klasycznego.",
   "one winding of 8 + 16 turns (autotransformer connection)": "jedno uzwojenie o 8 + 16 zwojach (połączenie autotransformatorowe)",
   "only": "tylko",
   "Only a two-pin part can be bypassed as a short": "Tylko element dwupinowy można pominąć jako zwarcie",

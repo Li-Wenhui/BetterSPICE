@@ -103,8 +103,8 @@ ${fig('statusbar-native', 'The status bar of an RC ladder of 151 parts: the live
 ${pair('live-look-classic', 'The Classic look: colours stretched to this circuit, yellow dots of one size.', 'live-look-new', 'The New look: one voltage scale, dots sized by current.')}
 ${tbl(['', 'New', 'Classic'], [
   ['Wire colour', 'One absolute scale, so the same voltage always has the same colour, in every circuit. A lighter wire always means a smaller voltage.', 'Stretched to the circuit\'s voltage range, 10 V unless the circuit file sets another.'],
-  ['Positive voltage', 'Pale yellow at 1 mV, through lime, to green at 48 V. Then through teal to blue at 100 V, and deeper blue up to 1 kV, so anything past the 50 V safety mark reads at once.', 'Green, or orange with the orange and blue colours.'],
-  ['Negative voltage', 'Red only: pale rose, red at -48 V, then crimson and purple at -100 V.', 'Red, or blue with the orange and blue colours.'],
+  ['Positive voltage', 'Red only: pale rose at 1 mV, red at 48 V, then crimson and purple at 100 V to deeper purple at 1 kV.', 'Green, or orange with the orange and blue colours.'],
+  ['Negative voltage', 'Pale yellow at 1 mV, through lime, to green at -48 V. Then through teal to blue at -100 V, and deeper blue up to -1 kV, so anything past the -50 V safety mark reads at once.', 'Red, or blue with the orange and blue colours.'],
   ['Near 0 V', 'Neutral grey. Noise such as a nanovolt stays grey, and the colour blends in smoothly up to 1 mV.', 'Neutral grey.'],
   ['Current dots', 'Size and brightness show the current (above).', 'Yellow, of one size.'],
   ['Colour choice', k('Ctrl+Shift+K') + ' is greyed out and says that voltage colours belong to the Classic look.', k('Ctrl+Shift+K') + ' switches between green and red and orange and blue.'],

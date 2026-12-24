@@ -189,7 +189,7 @@ export const WHATS_NEW: Release[] = [
   {
     version: '0.4.0',
     items: [
-      { title: 'A new live look', text: 'One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.' },
+      { title: 'A new live look', text: 'One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.' },
       { title: 'The library, redesigned', text: 'Every group is one block with its symbols and its vendor models apart. Each model shows once, and Show all models opens the whole group with search.' },
       { title: 'A better Inspector', text: 'Values sit in groups (Levels, Timing, Edges), the arrow keys nudge the focused value (Shift ten times, Ctrl a tenth) and a changed value has a reset to its default. Every slider stays.' },
       { title: 'Probe suggestions', text: 'A circuit without probes suggests a few in the empty scope, once per circuit. You can turn it off.' },

@@ -67,3 +67,7 @@ dist-web/
 
 # retired-entry journal: full copies kept for restore only, too big for git
 /library/broken/audit/journal/
+
+/dist-standalone/
+/.workbuddy/memory/
+/BetterSPICE-1.2.0-Model-Library.zip
