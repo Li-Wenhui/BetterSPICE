@@ -1229,7 +1229,7 @@
   },
   {
    "id": "file.importReport",
-   "label": "Import report…",
+   "label": "Import report\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
@@ -1250,7 +1250,7 @@
   },
   {
    "id": "file.open",
-   "label": "Open…",
+   "label": "Open\u2026",
    "hotkey": "Ctrl+O",
    "scope": "editor",
    "menu": "File"
@@ -1264,7 +1264,7 @@
   },
   {
    "id": "file.saveAs",
-   "label": "Save as…",
+   "label": "Save as\u2026",
    "hotkey": "Ctrl+Shift+S",
    "scope": "editor",
    "menu": "File"
@@ -1320,7 +1320,7 @@
   },
   {
    "id": "file.report",
-   "label": "Generate report…",
+   "label": "Generate report\u2026",
    "hotkey": "Ctrl+Shift+G",
    "scope": "shell",
    "menu": "File"
@@ -1334,49 +1334,49 @@
   },
   {
    "id": "file.import",
-   "label": "Import KiCad / EasyEDA / LTspice / Altium / Multisim / SPICE…",
+   "label": "Import KiCad / EasyEDA / LTspice / Altium / Multisim / SPICE\u2026",
    "hotkey": "Ctrl+I",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportNetlist",
-   "label": "Export SPICE netlist…",
+   "label": "Export SPICE netlist\u2026",
    "hotkey": "Ctrl+Alt+N",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportNetlistHier",
-   "label": "Export SPICE netlist with sheets as subcircuits…",
+   "label": "Export SPICE netlist with sheets as subcircuits\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": ""
   },
   {
    "id": "file.exportFaust",
-   "label": "Export Faust program (.dsp)…",
+   "label": "Export Faust program (.dsp)\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.share",
-   "label": "Share link…",
+   "label": "Share link\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportHtml",
-   "label": "Export interactive HTML…",
+   "label": "Export interactive HTML\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "File"
   },
   {
    "id": "file.exportPng",
-   "label": "Export image (SVG / PNG)…",
+   "label": "Export image (SVG / PNG)\u2026",
    "hotkey": "Ctrl+Shift+P",
    "scope": "shell",
    "menu": "File"
@@ -1460,7 +1460,7 @@
   },
   {
    "id": "edit.subcircuit",
-   "label": "Create module from selection…",
+   "label": "Create module from selection\u2026",
    "hotkey": "Ctrl+G",
    "scope": "shell",
    "menu": "Edit"
@@ -1481,14 +1481,14 @@
   },
   {
    "id": "part.assignModel",
-   "label": "Assign model…",
+   "label": "Assign model\u2026",
    "hotkey": "Ctrl+M",
    "scope": "shell",
    "menu": "Edit"
   },
   {
    "id": "part.movePins",
-   "label": "Move pins (edit symbol)…",
+   "label": "Move pins (edit symbol)\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Edit"
@@ -1502,7 +1502,7 @@
   },
   {
    "id": "part.quickModel",
-   "label": "Quick model from datasheet…",
+   "label": "Quick model from datasheet\u2026",
    "hotkey": "Ctrl+Shift+M",
    "scope": "shell",
    "menu": "Edit"
@@ -1670,7 +1670,7 @@
   },
   {
    "id": "view.interfaceSize",
-   "label": "Interface size…",
+   "label": "Interface size\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "View"
@@ -2251,7 +2251,7 @@
   },
   {
    "id": "sim.setup",
-   "label": "Simulation setup…",
+   "label": "Simulation setup\u2026",
    "hotkey": "F6",
    "scope": "shell",
    "menu": "Simulate"
@@ -2419,14 +2419,14 @@
   },
   {
    "id": "tools.wizard",
-   "label": "Part Wizard…",
+   "label": "Part Wizard\u2026",
    "hotkey": "Ctrl+Shift+N",
    "scope": "shell",
    "menu": "Tools"
   },
   {
    "id": "tools.symbolEditor",
-   "label": "Symbol editor…",
+   "label": "Symbol editor\u2026",
    "hotkey": "Ctrl+Alt+B",
    "scope": "shell",
    "menu": "Tools"
@@ -2531,7 +2531,7 @@
   },
   {
    "id": "examples.open",
-   "label": "Browse examples…",
+   "label": "Browse examples\u2026",
    "hotkey": "E",
    "scope": "shell",
    "menu": "Examples"
@@ -2552,7 +2552,7 @@
   },
   {
    "id": "help.updates",
-   "label": "Check for updates…",
+   "label": "Check for updates\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
@@ -2566,28 +2566,28 @@
   },
   {
    "id": "help.report",
-   "label": "Report a problem…",
+   "label": "Report a problem\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
   {
    "id": "help.contact",
-   "label": "Contact…",
+   "label": "Contact\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
   {
    "id": "help.suggest",
-   "label": "Suggest a feature…",
+   "label": "Suggest a feature\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
   },
   {
    "id": "help.patch",
-   "label": "Install patch file…",
+   "label": "Install patch file\u2026",
    "hotkey": "",
    "scope": "shell",
    "menu": "Help"
@@ -2608,7 +2608,7 @@
   },
   {
    "id": "tools.calc",
-   "label": "Calculators…",
+   "label": "Calculators\u2026",
    "hotkey": "Ctrl+Shift+C",
    "scope": "shell",
    "menu": "Tools"
