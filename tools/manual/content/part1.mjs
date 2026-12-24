@@ -258,6 +258,7 @@ const DESC = {
   'view.plotDrawing.gpu': 'The Analysis plot always draws on the graphics card (WebGL2).', 'view.plotDrawing.cpu': 'The Analysis plot draws on the processor: compatible, slower with many traces.',
   'sim.predictor': 'Starts each time step of a Simulate transient from a point extrapolated from the last two steps. Off by default: faster on some smooth analog circuits, not exact (' + ref('analysis-view#Newton predictor') + ').',
   'file.recoverKept': 'Reopens the unsaved circuits that Start fresh kept aside after a crash, for 7 days (' + ref('window#Autosave and recovery') + ').',
+  'view.symStyle': 'Submenu: US Style (resistors and potentiometers as zigzags) or IEC Style (rectangular symbols, the default). Applies to placed parts, the library tiles, resistors inside ICs and resistor networks, and to exports. Remembered between sessions.', 'view.symStyle.us': 'Draws resistors and potentiometers as US zigzags.', 'view.symStyle.iec': 'Draws resistors and potentiometers as IEC rectangles, the default.',
   'help.suggest': 'Sends a wish to the developer: one line, what it would help you do, up to 3 pictures, and only what you tick of the circuit, a picture of the schematic and your address. Nothing is sent before Send (' + ref('window#Suggest a feature') + ').',
   'help.report': 'Sends a problem report to the developer: your text, the version, the system and the diagnostics, and only what you tick of the circuit, a picture and your address. Nothing is sent before Send (' + ref('window#Report a problem') + ').',
   'help.autoUpdates': 'Ticked (the default): BetterSPICE looks for a newer version at most once a day. Unticked: only Check for updates asks. Desktop app.',
@@ -277,6 +278,14 @@ function menuRows() {
       const tl = rows.filter(r => /^(Transmission line|Differential pair):/.test(r[0]));
       rows = rows.filter(r => !/^(Transmission line|Differential pair):/.test(r[0]));
       if (tl.length) rows.push(['Transmission line ›', '', 'Submenu: ' + tl.map(r => r[0].replace(/^(Transmission line|Differential pair): /, (_, a) => a === 'Differential pair' ? 'differential ' : '')).join(', ') + '.']);
+    }
+    if (mn === 'View') {
+      // View > Symbol Style: the US / IEC submenu as one row, in the menu's own order (after Live look)
+      rows = rows.filter(r => !/^(US Style|IEC Style)$/.test(r[0]));
+      let at = -1;
+      rows.forEach((r, i) => { if (/^Live look:/.test(r[0])) at = i; });
+      const row = ['Symbol Style ›', '', DESC['view.symStyle']];
+      if (at >= 0) rows.splice(at + 1, 0, row); else rows.push(row);
     }
     if (mn === 'File') rows.push(['Recent: <i>file</i>', '', 'Desktop only. The last 8 circuits.'], ['Clear recent files', '', 'Desktop only. Empties the list. The message offers Undo.']);
     // Help > User manual is offered only where the PDF can be found (desktop, or a server that serves it), so the app's command list may not carry it

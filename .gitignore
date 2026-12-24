@@ -69,5 +69,5 @@ dist-web/
 /library/broken/audit/journal/
 
 /dist-standalone/
-/.workbuddy/memory/
+/.workbuddy/
 /BetterSPICE-1.2.0-Model-Library.zip
