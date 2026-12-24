@@ -16,6 +16,7 @@ export * from './catalog';
 export type { SymDef, SymState, Lead } from './types';
 export { CanvasPen, SvgPen, type Pen, type Style, type CanvasTheme } from './pen';
 export { ledRgb } from './semis';
+export { symbolStyle, iecStyle, type SymbolStyle } from './style';
 export { icLayout, textW, type IcSpec, type IcPin } from './iclayout';
 export { DUTY_TYPES } from './ic';
 

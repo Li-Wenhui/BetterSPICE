@@ -15,7 +15,7 @@ import { resetLayout } from './Resizer';
 import { registerAll, hotkeyParen, type Command } from './commands';
 import { registerCalcCommands } from '@/calc/commands';
 import {
-  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, themeId, THEMES, pickTheme, nextTheme, voltageColours, liveLook, pickLiveLook, followAI, agentPresence, takeOver,
+  viewMode, dialog, openMenu, openDialog, closeDialog, scopeTab, themeId, THEMES, pickTheme, nextTheme, voltageColours, liveLook, pickLiveLook, symbolStyle, pickSymbolStyle, followAI, agentPresence, takeOver,
   activeTool, showToast, docTitle, logActivity, activity, hiddenPanes, togglePane, showPane, consoleLog,
 } from '@/state/ui';
 import { applyOps, undo, redo, canUndo, canRedo, newDoc, openDoc, saveDocJson, selection, doc, sim, running, speed, editor, type Doc } from './adapters';
@@ -211,6 +211,9 @@ export function registerCoreCommands() {
     { id: 'view.vcolor', label: 'Voltage colours', hotkey: 'Ctrl+Shift+K', menuPath: 'View/Voltage colours', group: 3, run: () => { voltageColours.value = voltageColours.value === 'standard' ? 'design' : 'standard'; }, checked: () => voltageColours.value === 'design', enabled: () => liveLook.value === 'classic', disabledHint: 'Voltage colours belong to the Classic live look (View > Live look).' },
     { id: 'view.look.classic', label: 'Live look: Classic (voltage colours scaled to the circuit, even dots)', menuPath: 'View/Live look/Classic', group: 3, run: () => pickLiveLook('classic'), checked: () => liveLook.value === 'classic' },
     { id: 'view.look.new', label: 'Live look: New, one scale from 1 mV to 1 kV', menuPath: 'View/Live look/New', group: 3, run: () => pickLiveLook('new'), checked: () => liveLook.value === 'new' },
+    // View > Symbol Style: resistors and potentiometers (and their network / IC variants) as US zigzag or IEC rectangle
+    { id: 'view.symStyle.us', label: 'US Style', menuPath: 'View/Symbol Style/US Style', group: 3, run: () => pickSymbolStyle('US'), checked: () => symbolStyle.value === 'US' },
+    { id: 'view.symStyle.iec', label: 'IEC Style', menuPath: 'View/Symbol Style/IEC Style', group: 3, run: () => pickSymbolStyle('IEC'), checked: () => symbolStyle.value === 'IEC' },
     { id: 'view.vlegend', label: 'Voltage legend', menuPath: 'View/Voltage legend', group: 3, run: () => { voltLegend.value = !voltLegend.value; }, checked: () => voltLegend.value, enabled: () => liveLook.value === 'new', disabledHint: 'The voltage legend belongs to the New live look (View > Live look).' },
     { id: 'view.opOnSchematic', label: 'Schematic operating point', menuPath: 'View/Operating point on the schematic', group: 3, checked: () => opOnSchematic.value,
       run: () => { opOnSchematic.value = !opOnSchematic.value; if (opOnSchematic.value && !opNow.peek()) showToast(`Run an operating point${hotkeyParen('analysis.op')} to see its values on the schematic.`, 4000); } },

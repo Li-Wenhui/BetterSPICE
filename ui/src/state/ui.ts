@@ -2,6 +2,8 @@
 import { signal, computed, effect } from '@preact/signals';
 
 export type ViewMode = 'schematic' | 'analysis' | 'split';
+/** Resistor / potentiometer symbol style (View > Symbol Style): US zigzag or IEC rectangle. */
+export type SymbolStyle = 'US' | 'IEC';
 export type DialogId = 'examples' | 'palette' | 'wizard' | 'simsetup' | 'about' | 'contact' | 'shortcuts' | 'model' | 'import' | 'export' | 'faust' | 'netlist' | 'bom' | 'easyeda' | 'kicad' | 'module' | 'update' | 'share' | 'report' | 'whatsnew' | 'calc' | 'calcpick' | 'claude' | 'problem' | 'suggest' | 'uisize' | 'modelimport' | 'language' | null;
 export type ScopeTab = 'scope' | 'bode' | 'fft';
 export type SidePanel = 'inspector' | 'diagnostics' | 'activity';
@@ -39,7 +41,7 @@ export const sidePanel = signal<SidePanel>('inspector');
 // from the defaults every time so one test's choice cannot leak into the next.
 const VIEW_KEY = 'bs.view';
 const automated = typeof navigator !== 'undefined' && (navigator.webdriver || (typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search)));
-function savedView(): { theme?: string; themeId?: string; vcolor?: string; look?: string; lookPicked?: boolean } {
+function savedView(): { theme?: string; themeId?: string; vcolor?: string; look?: string; lookPicked?: boolean; symStyle?: string } {
   if (automated) return {};
   try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; }
 }
@@ -74,9 +76,12 @@ const lookPicked = signal<boolean>(view0.lookPicked === true);
 export const liveLook = signal<'classic' | 'new'>(lookPicked.peek() && (view0.look === 'new' || view0.look === 'classic') ? view0.look : automated ? 'classic' : 'new');
 /** the user's choice in View > Live look (remembered as picked) */
 export function pickLiveLook(l: 'classic' | 'new') { lookPicked.value = true; liveLook.value = l; }
+/** View > Symbol Style: US zigzag or IEC rectangle for resistors and potentiometers. IEC is the default. */
+export const symbolStyle = signal<SymbolStyle>(view0.symStyle === 'US' ? 'US' : 'IEC');
+export function pickSymbolStyle(s: SymbolStyle) { symbolStyle.value = s; }
 rememberPref('viewMode', viewMode, v => v === 'schematic' || v === 'analysis' || v === 'split');
 if (!automated) effect(() => {
-  const v = JSON.stringify({ theme: theme.value, themeId: themeId.value, vcolor: voltageColours.value, look: liveLook.value, ...(lookPicked.value ? { lookPicked: true } : {}) });
+  const v = JSON.stringify({ theme: theme.value, themeId: themeId.value, vcolor: voltageColours.value, look: liveLook.value, symStyle: symbolStyle.value, ...(lookPicked.value ? { lookPicked: true } : {}) });
   try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked: the choice lasts for this session */ }
 });
 /** Panes the user hid (View > Hide library / inspector / dock), remembered per viewer like the theme. */

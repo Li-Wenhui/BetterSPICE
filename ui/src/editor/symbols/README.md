@@ -22,6 +22,7 @@ The symbol library of the editor. `pins.ts` is the single source of truth for pi
 | `seg7mux.ts` | Which segment of a multiplexed 4-digit 7-segment display is lit, from the pin currents. |
 | `semis.ts` | Semiconductor symbols: diodes, LED, bipolar and MOS transistors, JFETs, IGBT. |
 | `sources.ts` | Source symbols: voltage and current sources with the waveform glyph, battery, controlled sources, ground. |
+| `style.ts` | Shared resistor / potentiometer style (View > Symbol Style): US zigzag or IEC rectangle (`symbolStyle`, `iecStyle`). |
 | `symdoc.ts` | Generates [SYMBOLS.md](../../../../docs/SYMBOLS.md) (`symbolsMarkdown`). |
 | `tline-draw.ts` | Transmission-line symbols, drawn by cross section. |
 | `types.ts` | Types of the symbol layer: `SymState`, `Lead`, `SymDef` and drawing helpers. |

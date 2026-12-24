@@ -22,13 +22,19 @@ const gate = (body: string, bubble: boolean, label = '') =>
 const andBody = 'M12 6 L22 6 A10 10 0 0 1 22 26 L12 26 Z';
 const orBody = 'M11 6 Q17 16 11 26 Q26 26 32 16 Q26 6 11 6 Z';
 
+// Resistor and potentiometer tiles follow View > Symbol Style (US zigzag / IEC rectangle).
+const RES_IEC = 'M2 16 L12 16 M12 11 L34 11 L34 21 L12 21 Z M34 16 L44 16';
+const RES_US = 'M2 16 L10 16 L12 11 L16 21 L20 11 L24 21 L28 11 L32 21 L34 16 L44 16';
+const POT_IEC = 'M2 20 L12 20 M12 15 L34 15 L34 25 L12 25 Z M34 20 L44 20 M23 3 L23 10 M20 10 L23 15 L26 10';
+const POT_US = 'M2 20 L10 20 L12 15 L16 25 L20 15 L24 25 L28 15 L32 25 L34 20 L44 20 M23 3 L23 13 M20 10 L23 14 L26 10';
+
 export const SYM: Record<string, string> = {
   // passives
-  res: P('M2 16 L12 16 M12 11 L34 11 L34 21 L12 21 Z M34 16 L44 16'),
+  get res() { return P(iecStyle() ? RES_IEC : RES_US); },
   cap: P('M2 16 L20 16 M20 8 L20 24 M26 8 L26 24 M26 16 L44 16'),
   capPol: P('M2 16 L20 16 M20 8 L20 24 M26 16 L44 16 M29 8 Q24 16 29 24 M14 9 L18 9 M16 7 L16 11'),
   ind: P('M2 16 L9 16 Q12.5 8 16 16 Q19.5 8 23 16 Q26.5 8 30 16 Q33.5 8 37 16 L44 16'),
-  pot: P('M2 20 L12 20 M12 15 L34 15 L34 25 L12 25 Z M34 20 L44 20 M23 3 L23 10 M20 10 L23 15 L26 10'),
+  get pot() { return P(iecStyle() ? POT_IEC : POT_US); },
   xfmr: P('M2 5 L12 5 L12 8 Q17 10 12 12 Q17 14 12 16 Q17 18 12 20 Q17 22 12 24 L12 27 L2 27 M44 5 L34 5 L34 8 Q29 10 34 12 Q29 14 34 16 Q29 18 34 20 Q29 22 34 24 L34 27 L44 27 M21 5 L21 27 M25 5 L25 27'),
   xfmrCt: P('M2 5 L12 5 L12 8 Q17 10 12 12 Q17 14 12 16 Q17 18 12 20 Q17 22 12 24 L12 27 L2 27 M44 5 L34 5 L34 8 Q29 10 34 12 Q29 14 34 16 Q29 18 34 20 Q29 22 34 24 L34 27 L44 27 M21 5 L21 27 M25 5 L25 27 M34 16 L44 16'),
   fuse: P('M2 16 L12 16 M34 16 L44 16 M12 11 L34 11 L34 21 L12 21 Z M12 16 L34 16'),
@@ -114,9 +120,11 @@ export function Sym({ name, w = 46, h = 32 }: { name: string; w?: number; h?: nu
 }
 
 import { CATALOG, symbolSvg } from '@/editor';
+import { iecStyle } from '@/editor/symbols/style';
 const symCache = new Map<string, string | null>();
 function editorSvg(type: string, variant?: string): string | null {
-  const k = type + '|' + (variant ?? '');
+  // Read the style signal during render so a tile re-renders when the user switches View > Symbol Style.
+  const k = (iecStyle() ? 'iec|' : 'us|') + type + '|' + (variant ?? '');
   if (symCache.has(k)) return symCache.get(k)!;
   let out: string | null = null;
   try { if (CATALOG[type]) out = symbolSvg(type, variant).replace(/<svg /, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet" '); } catch { out = null; }

@@ -5,6 +5,7 @@ import type { Pen, Style } from './pen';
 import { grad, type Lead, type SymDef, type SymState } from './types';
 import { TLINE_DRAW } from './tline-draw';
 import { popMark } from './passive';
+import { iecStyle } from './style';
 
 type Pt = [number, number];
 const L = (pin: number, ...pts: Pt[]): Lead => ({ pin, pts });
@@ -269,16 +270,18 @@ function zig(pen: Pen, x0: number, x1: number, y: number, st: Style, amp = 5) {
   for (let k = 1; k < n; k++) pen.L(x0 + k * w, y + (k % 2 ? -amp : amp));
   pen.L(x1, y); pen.stroke(st, 2);
 }
-/** IEC resistor body: a rectangle between the lead ends, `h` its half height. */
-const iecRes = (pen: Pen, x0: number, x1: number, y: number, st: Style, h = 4) => {
-  pen.begin(); pen.rect(x0, y - h, x1 - x0, 2 * h); pen.stroke(st, 2);
+/** Resistor body between the lead ends: IEC rectangle (half height `h`), or US zigzag (amplitude `h`). */
+const resBody = (pen: Pen, x0: number, x1: number, y: number, st: Style, h = 4) => {
+  if (iecStyle()) { pen.begin(); pen.rect(x0, y - h, x1 - x0, 2 * h); pen.stroke(st, 2); }
+  else zig(pen, x0, x1, y, st, h);
 };
 const POT_DUAL: SymDef = {
   leads: s => [L(0, s.pins[0], [-16, -20]), L(1, s.pins[1], [16, -20]), L(2, s.pins[2], [0, -30]), L(3, s.pins[3], [-16, 60]), L(4, s.pins[4], [16, 60]), L(5, s.pins[5], [0, 50])],
   bbox: () => [-18, -32, 18, 66],
   draw(pen) {
-    iecRes(pen, -16, 16, -20, grad(0, 1, -16, 0, 16, 0), 5); iecRes(pen, -16, 16, 60, grad(3, 4, -16, 0, 16, 0), 5);
-    for (const [y, k] of [[-28, 2], [52, 5]] as [number, number][]) { pen.begin(); pen.M(-4, y - 2); pen.L(0, y + 3); pen.L(4, y - 2); pen.Z(); pen.fill(k); }
+    resBody(pen, -16, 16, -20, grad(0, 1, -16, 0, 16, 0), 5); resBody(pen, -16, 16, 60, grad(3, 4, -16, 0, 16, 0), 5);
+    const tip = iecStyle() ? 3 : 5;
+    for (const [y, k] of [[-28, 2], [52, 5]] as [number, number][]) { pen.begin(); pen.M(-4, y - 2); pen.L(0, y + tip); pen.L(4, y - 2); pen.Z(); pen.fill(k); }
     pen.begin(); pen.M(10, -26); pen.L(10, 54); pen.stroke('body', 1.2, [3, 3]);
   },
 };
@@ -294,12 +297,15 @@ const RNET: SymDef = {
       line(pen, 0, 2, [Math.min(...xs), -20], [Math.max(...xs), -20]);
       for (let k = 1; k < s.pins.length; k++) {
         const x = s.pins[k][0];
-        pen.begin(); pen.M(x, -20); pen.L(x, -16); pen.rect(x - 3, -16, 6, 32); pen.M(x, 16); pen.L(x, 20);
+        pen.begin(); pen.M(x, -20);
+        if (iecStyle()) { pen.L(x, -16); pen.rect(x - 3, -16, 6, 32); pen.M(x, 16); }
+        else for (let j = 1; j < 8; j++) pen.L(x + (j % 2 ? -4 : 4), -20 + j * 5);
+        pen.L(x, 20);
         pen.stroke(grad(0, k, 0, -20, 0, 20), 2);
       }
       return;
     }
-    for (let k = 0; k < s.pins.length; k += 2) iecRes(pen, -16, 16, s.pins[k][1], grad(k, k + 1, -16, 0, 16, 0), 4);
+    for (let k = 0; k < s.pins.length; k += 2) resBody(pen, -16, 16, s.pins[k][1], grad(k, k + 1, -16, 0, 16, 0), 4);
     const ys = s.pins.map(p => p[1]);
     pen.begin(); pen.rect(-20, Math.min(...ys) - 9, 40, Math.max(...ys) - Math.min(...ys) + 18); pen.stroke('body', 1, [2, 2]);
   },

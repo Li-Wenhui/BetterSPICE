@@ -51,7 +51,7 @@ import { netName, netShortName, prettyNetText } from './netname';
 import { inlineEdit, validName, nextName, setInlineHost } from './inline';
 import { openNoteEditor, editingNote, setTextEditView } from './textedit';
 import { voltPacked, packedCss, dotSpeed, DOT_CAP, dotBin, binLevel, dotShape, DOT_SPACING, DOT_BINS, DOT_INK_DARK, DOT_INK_LIGHT, I_MIN, zeroFor, setLightCanvas } from './looks';
-import { liveLook } from '../state/ui';
+import { liveLook, symbolStyle } from '../state/ui';
 import { VoltLegend, voltLegend } from './legend';
 import { opOnSchematic, opNow, opLabels, startOpWatch, ARROW, type OpLabel, type OpValues } from './oplabels';
 import { placeLabels } from './opPlace';
@@ -343,7 +343,7 @@ export class Editor {
     this.bind();
     if (!offscreen) this.disposers.push(C.setLabelDirs(() => new Map(this.ensureGeo().netLabels.map(n => [n.id, n.dir]))));
     // react to state
-    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; this.markDirty(); }));
+    this.disposers.push(effect(() => { C.annotations.value; C.netHighlight.value; reducedMotion.value; symbolStyle.value; this.markDirty(); }));
     // View > Live look: re-read the theme (colours of the wires and the GPU layer)
     this.disposers.push(effect(() => { if ((liveLook.value === 'new') !== this.theme.newLook) { this.theme = readTheme(host); this.applyThemeToPen(); this.colorCache = []; this.markDirty(); } }));
     // the values on the probe tags (4 Hz live, or the scope's playhead while paused)
