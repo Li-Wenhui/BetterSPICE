@@ -7355,7 +7355,6 @@
  "One string. Sharing applies from two strings in parallel.": "Jeden łańcuch. Podział prądu dotyczy co najmniej dwóch łańcuchów połączonych równolegle.",
  "One transient uses one core, because each time step needs the one before it.": "Jedna analiza czasowa wykorzystuje jeden rdzeń, ponieważ każdy krok czasowy zależy od poprzedniego.",
  "One via,": "Jedna przelotka,",
- "One voltage scale from 1 mV to 1 kV: pale yellow to green at 48 V, blue past 50 V, red to purple for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Jedna skala napięć od 1 mV do 1 kV: od jasnożółtego do zielonego przy 48 V, niebieski powyżej 50 V, od czerwonego do fioletowego dla ujemnych. Punkty prądowe wydłużają się w kreski wraz ze wzrostem prądu. Widok > Wygląd na żywo pozwala w dowolnej chwili wrócić do stylu klasycznego.",
  "one winding of 8 + 16 turns (autotransformer connection)": "jedno uzwojenie o 8 + 16 zwojach (połączenie autotransformatorowe)",
  "only": "tylko",
  "Only a two-pin part can be bypassed as a short": "Tylko element dwupinowy można pominąć jako zwarcie",
@@ -13338,5 +13337,14 @@
  "Transistor size in Simulate": "Wymiary tranzystora w symulacji",
  "A MOSFET, transistor or diode with a model card runs with its own width, length and area.": "MOSFET, tranzystor lub dioda z kartą modelu działa z własną szerokością, długością i powierzchnią.",
  "Your own subcircuits": "Własne podobwody",
- "In LTspice, KiCad and Altium schematics, they connect by the pin map of their symbol.": "W schematach z LTspice, KiCad i Altium są łączone według mapy pinów swojego symbolu."
+ "In LTspice, KiCad and Altium schematics, they connect by the pin map of their symbol.": "W schematach z LTspice, KiCad i Altium są łączone według mapy pinów swojego symbolu.",
+ "{x} {x}{x}{x} {x} to accurate-mode (ngspice) runs only. The built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.": "{x} {x}{x}{x} {x} wyłącznie dla uruchomień w trybie dokładnym (ngspice). Wbudowany silnik używa metody trapezów z restartami wstecznego Eulera i startuje od wartości ic kondensatora / cewki, jeśli układ je ustawia.",
+ "{x} Solved with {x} from every net to ground (like ngspice rshunt).": "{x} Rozwiązano z {x} z każdej sieci do masy (jak rshunt w ngspice).",
+ "{x}{x}{x} {x} to accurate-mode (ngspice) runs only. The built-in engine uses trapezoidal with backward-Euler restarts and starts from capacitor / inductor ic values when the circuit sets them.": "{x}{x}{x} {x} dotyczy wyłącznie uruchomień w trybie dokładnym (ngspice). Wbudowany silnik używa metody trapezów z restartami wstecznej metody Eulera i startuje od wartości początkowych ic kondensatorów / cewek, jeśli obwód je ustawia.",
+ "Input ripple rejection, 60 dB is 1 mV per volt. Empty: none.": "Tłumienie tętnień wejściowych, 60 dB to 1 mV na wolt. Puste: brak.",
+ "One voltage scale from 1 mV to 1 kV: red to purple for positive, pale yellow through green to blue for negative. Current dots grow into dashes with the current. View > Live look switches back to Classic at any time.": "Jedna skala napięć od 1 mV do 1 kV: dla dodatnich od czerwieni do fioletu, dla ujemnych od jasnożółtego przez zieleń do niebieskiego. Punkty prądowe wydłużają się w kreski wraz ze wzrostem prądu. Widok > Wygląd na żywo pozwala w dowolnej chwili wrócić do stylu klasycznego.",
+ "Run Simulate for results with the Setup's method and gmin.": "Uruchom Symuluj, aby uzyskać wyniki z metodą i gmin z Ustawień.",
+ "Setup asks for {x}, which Simulate uses. The live view uses the trapezoidal rule and gmin {x}, so its waveforms can differ.": "Konfiguracja wymaga {x}, z którego korzysta Symuluj. Podgląd na żywo używa metody trapezów oraz gmin {x}, więc przebiegi mogą się różnić.",
+ "The web app lists only the open-licensed part of the model library: the makers' own models (TI, Murata, Infineon and others) are not included. Make the part from its datasheet or from the model file you have with the Part Wizard, or use the desktop app, which has the full library.": "Aplikacja przeglądarkowa zawiera tylko otwartoźródłową część biblioteki modeli: własne modele producentów (TI, Murata, Infineon i inni) nie są dołączone. Utwórz element na podstawie karty katalogowej lub posiadanego pliku modelu za pomocą Kreatora elementów albo użyj aplikacji desktopowej, która ma pełną bibliotekę.",
+ "This is the web app: it holds only the open-licensed part of the model library and no encrypted models.": "To jest aplikacja przeglądarkowa: zawiera tylko otwartoźródłową część biblioteki modeli i nie ma modeli zaszyfrowanych."
 }

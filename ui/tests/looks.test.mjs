@@ -14,22 +14,22 @@ const dE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** 1 mV to 1 kV, 400 samples per decade */
 const sweep = sign => Array.from({ length: 2401 }, (_, k) => sign * Math.pow(10, -3 + k / 400));
 
-// design-previews/voltage-scale (generator vscale4.py): |V|, dark +, dark -, light +, light -
+// design-previews/voltage-scale (generator vscale4.py), signs swapped: |V|, dark +, dark -, light +, light -
 const PAGE = [
-  [0.001, '#FFE56C', '#FFD5D9', '#9B8604', '#B16F77'],
-  [0.01, '#E6DE38', '#FEBDC1', '#898301', '#B55D66'],
-  [0.1, '#C6D82A', '#FFA4A7', '#758104', '#B74A54'],
-  [1, '#A2D128', '#FE898B', '#5F7E01', '#B93240'],
-  [5, '#7ACD41', '#FE6A6B', '#3F7E02', '#B41A2D'],
-  [12, '#60CA4D', '#F95B5C', '#1E7F03', '#B10422'],
-  [24, '#47C856', '#F45050', '#027D21', '#AB011C'],
-  [48, '#22C55E', '#EF4444', '#017934', '#A50117'],
-  [55, '#06BA91', '#EC3056', '#047258', '#9E0030'],
-  [65, '#0BADAC', '#E4106C', '#066B6A', '#940243'],
-  [80, '#099DC7', '#D00296', '#06627D', '#880160'],
-  [100, '#3B82F6', '#AF17C5', '#004BB5', '#740084'],
-  [325, '#2E66DF', '#9317B0', '#0337AE', '#64017A'],
-  [1000, '#264AC9', '#7A169B', '#0E23A2', '#560170'],
+  [0.001, '#FFD5D9', '#FFE56C', '#B16F77', '#9B8604'],
+  [0.01, '#FEBDC1', '#E6DE38', '#B55D66', '#898301'],
+  [0.1, '#FFA4A7', '#C6D82A', '#B74A54', '#758104'],
+  [1, '#FE898B', '#A2D128', '#B93240', '#5F7E01'],
+  [5, '#FE6A6B', '#7ACD41', '#B41A2D', '#3F7E02'],
+  [12, '#F95B5C', '#60CA4D', '#B10422', '#1E7F03'],
+  [24, '#F45050', '#47C856', '#AB011C', '#027D21'],
+  [48, '#EF4444', '#22C55E', '#A50117', '#017934'],
+  [55, '#EC3056', '#06BA91', '#9E0030', '#047258'],
+  [65, '#E4106C', '#0BADAC', '#940243', '#066B6A'],
+  [80, '#D00296', '#099DC7', '#880160', '#06627D'],
+  [100, '#AF17C5', '#3B82F6', '#740084', '#004BB5'],
+  [325, '#9317B0', '#2E66DF', '#64017A', '#0337AE'],
+  [1000, '#7A169B', '#264AC9', '#560170', '#0E23A2'],
 ];
 
 test('voltage: the exact colour function gives the reference page colours, both themes', () => {
@@ -52,9 +52,10 @@ test('voltage: the lookup table the app draws with stays within one 8-bit step o
 });
 
 test('voltage: brand colours exact at 48 V and 100 V (and -48 V), through the table', () => {
-  assert.equal(css(col(48)), '#22C55E');
-  assert.equal(css(col(100)), '#3B82F6');
-  assert.equal(css(col(-48)), '#EF4444');
+  assert.equal(css(col(48)), '#EF4444');
+  assert.equal(css(col(100)), '#AF17C5');
+  assert.equal(css(col(-48)), '#22C55E');
+  assert.equal(css(col(-100)), '#3B82F6');
   assert.equal(css(col(1e4)), css(col(1000)), 'clamped above 1 kV');
 });
 
@@ -86,15 +87,15 @@ test('voltage: neutral grey at 0 V, blending to the 1 mV colour', () => {
   assert.equal(css(col(0, true)), '#9A9A9A');
   assert.equal(css(col(1e-9)), '#7A7A7A', 'numerical noise stays grey');
   assert.equal(css(col(-1e-9)), '#7A7A7A');
-  assert.equal(css(col(1e-3)), '#FFE56C');
+  assert.equal(css(col(1e-3)), '#FFD5D9');
   assert.ok(dE(lab(col(0.999e-3)), lab(col(1e-3))) < 0.01, 'no step at 1 mV');
 });
 
-test('voltage: negative is red only (never orange), positive never red', () => {
+test('voltage: positive is red only (never orange), negative never red', () => {
   const hue = p => { const [, a, b] = lab(p); return ((Math.atan2(b, a) * 180 / Math.PI) + 360) % 360; };
   for (const light of [false, true]) {
-    for (const v of sweep(-1)) { const h = hue(col(v, light)); assert.ok(h >= 300 || h <= 30, `${v.toPrecision(3)} V hue ${h.toFixed(1)}`); }
-    for (const v of sweep(1)) { const h = hue(col(v, light)); assert.ok(h >= 90 && h <= 275, `${v.toPrecision(3)} V hue ${h.toFixed(1)}`); }
+    for (const v of sweep(1)) { const h = hue(col(v, light)); assert.ok(h >= 300 || h <= 30, `${v.toPrecision(3)} V hue ${h.toFixed(1)}`); }
+    for (const v of sweep(-1)) { const h = hue(col(v, light)); assert.ok(h >= 90 && h <= 275, `${v.toPrecision(3)} V hue ${h.toFixed(1)}`); }
   }
 });
 

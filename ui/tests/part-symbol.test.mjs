@@ -92,6 +92,29 @@ test('a two-pin part (resistor) gets pins it can move off its axis', () => {
   assert.notDeepEqual(np.pins[1], part.pins[1]);
 });
 
+test('View > Symbol Style switches resistors and potentiometers between US zigzag and IEC rectangle', async () => {
+  const S = await vite.ssrLoadModule('/src/editor/symbols/index.ts');
+  const U = await vite.ssrLoadModule('/src/state/ui.ts');
+  try {
+    for (const style of ['IEC', 'US']) {
+      U.pickSymbolStyle(style);
+      const iec = style === 'IEC';
+      for (const type of ['res', 'pot']) {
+        const d = partSymbolDraft(placed(type), `${type}-${style}`);
+        assert.equal(typeof d, 'object');
+        assert.equal(d.sym.graphics.some(g => g.kind === 'rect'), iec, `${type}/${style} rectangular body`);
+        assert.equal(d.sym.graphics.some(g => g.kind === 'polyline' && (g.pts || []).length >= 8), !iec, `${type}/${style} eight-segment zigzag track`);
+        assert.equal(/h[\d.]+v[\d.]+h-[\d.]+Z/.test(S.symbolSvg(type)), iec, `${type}/${style} SVG body`);
+      }
+      assert.equal((S.symbolSvg('pot_dual').match(/h32v10h-32Z/g) || []).length, iec ? 2 : 0, 'both tracks of a dual pot');
+      assert.equal((S.symbolSvg('rnet').match(/h32v8h-32Z/g) || []).length, iec ? 4 : 0, 'resistor network');
+      assert.equal((S.symbolSvg('rnet', 'bus8').match(/h6v32h-6Z/g) || []).length, iec ? 8 : 0, 'bus resistor network');
+      const sub = S.symbolSvg('subckt', undefined, { params: { ...CATALOG.subckt.params, pinout: '1:l 2:l 3:l 4:l 5:r 6:r 7:r 8:r 9:b', title: 'RNET', res: '1-8 2-7 3-6 4-5' } });
+      assert.equal((sub.match(/v8h-[\d.]+Z/g) || []).length, iec ? 4 : 0, 'internal resistors of a passive network');
+    }
+  } finally { U.pickSymbolStyle('IEC'); }
+});
+
 test('an op-amp\'s + and − marks become its input labels, so they move with the pins', () => {
   const part = placed('opamp');
   const d = partSymbolDraft(part, 'u1-own');

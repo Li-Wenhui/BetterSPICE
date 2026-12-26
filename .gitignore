@@ -11,7 +11,6 @@ dist-viewer/
 /ui/src/engine/wasm/pkg/
 /ui/public/wasm/
 *.tsbuildinfo
-
 # runtime / local
 /vendor/ngspice/bin/
 .DS_Store
@@ -21,26 +20,21 @@ Thumbs.db
 *.stackdump
 .claude/worktrees/
 /target-test/
-
 # ngspice BSIM4 parameter-check logs (written to the working folder)
 bsim4v*.out
-
 # bundled sidecar built by scripts/prepare-bundle.mjs
 /src-tauri/binaries/
-
 # vendor replacement downloads (tools/model-index/fetch_vendor.py): only the SOURCES.txt records are committed
 /library/raw-fix/**/*
 !/library/raw-fix/**/
 !/library/raw-fix/**/SOURCES.txt
 /library/encrypted/
-
 # copies of retired entries' model files (tools/model-index/retire.py); README.md and index.csv are committed when small
 /library/broken/files/
 .claude/settings.local.json
 .claude/agent-gate.log
 .claude/gate-*.count
 review/*/scratch-*/
-
 # local working folders: never in git
 /projects/
 /review/
@@ -48,7 +42,6 @@ review/*/scratch-*/
 /local-tests.txt
 __pycache__/
 *.pyc
-
 # local-only folders and stray files (never committed)
 /design-previews/
 /.codex/
@@ -61,12 +54,12 @@ __pycache__/
 /plot_data_*.txt
 /scratch_cnt.js
 dist-web/
-
 # local release settings (paths only, no secrets)
 /scripts/release/release.env
-
 # retired-entry journal: full copies kept for restore only, too big for git
 /library/broken/audit/journal/
-
 # local Cloudflare Worker state
 .wrangler/
+/dist-standalone/
+/.workbuddy/
+/BetterSPICE-1.2.0-Model-Library.zip
